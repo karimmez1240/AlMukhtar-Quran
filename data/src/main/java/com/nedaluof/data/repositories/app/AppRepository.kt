@@ -1,5 +1,6 @@
 package com.nedaluof.data.repositories.app
 
+import com.nedaluof.data.model.LastPlaybackState
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -11,4 +12,7 @@ interface AppRepository {
   fun isCurrentLanguageEnglish(): Boolean
   fun flipNightMode()
   fun updateCurrentLanguage()
+  val lastPlaybackStateFlow: Flow<LastPlaybackState?>
+  fun saveLastPlaybackState(state: LastPlaybackState)
+  fun getLastPlaybackState(): LastPlaybackState?
 }

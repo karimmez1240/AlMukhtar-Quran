@@ -3,10 +3,13 @@ package com.nedaluof.qurany.ui.features.suras
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nedaluof.data.model.LastPlaybackState
 import com.nedaluof.data.model.ReciterModel
 import com.nedaluof.data.model.SuraModel
+import com.nedaluof.data.repositories.app.AppRepository
 import com.nedaluof.data.repositories.reciters.RecitersRepository
 import com.nedaluof.data.repositories.suras.SurasRepository
+import com.nedaluof.qurany.service.SleepTimerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,19 +24,20 @@ import javax.inject.Inject
 @HiltViewModel
 class SurasViewModel @Inject constructor(
   private val surasRepository: SurasRepository,
-  private val recitersRepository: RecitersRepository
+  private val recitersRepository: RecitersRepository,
+  private val appRepository: AppRepository,
+  private val sleepTimerManager: SleepTimerManager
 ) : ViewModel() {
 
-  //region variables
   private val _uiState = MutableStateFlow(SurasUiState())
   val uiState = _uiState.asStateFlow()
 
   private var reciter: ReciterModel? = null
   private val surasList = mutableListOf<SuraModel>()
   val currentPlayingSura = mutableStateOf<SuraModel?>(null)
-  //endregion
+  val allSuras: List<SuraModel> get() = surasList
+  val sleepTimerRemainingSeconds = sleepTimerManager.remainingSeconds
 
-  //region logic
   fun loadReciterSuras(reciterId: Int) {
     viewModelScope.launch {
       recitersRepository.getReciterById(reciterId).collect { result ->
@@ -47,7 +51,7 @@ class SurasViewModel @Inject constructor(
             it.copy(
               reciterName = reciterModel.name,
               isReciterInFavorites = reciterModel.isInMyFavorites,
-              suras = surasList
+              suras = surasList.toList()
             )
           }
         }.onFailure { throwable ->
@@ -60,6 +64,29 @@ class SurasViewModel @Inject constructor(
   }
 
   fun isSuraExistInLocalStorage(suraPath: String) = surasRepository.checkIfSuraExist(suraPath)
+
+  fun getLastPlaybackState(): LastPlaybackState? = appRepository.getLastPlaybackState()
+
+  fun savePlaybackProgress(sura: SuraModel, positionMs: Long) {
+    val currentReciter = reciter ?: return
+    appRepository.saveLastPlaybackState(
+      LastPlaybackState(
+        reciterId = currentReciter.id,
+        reciterName = currentReciter.name,
+        suraId = sura.id,
+        suraName = sura.name,
+        positionMs = positionMs.coerceAtLeast(0L)
+      )
+    )
+  }
+
+  fun startSleepTimer(minutes: Int) {
+    sleepTimerManager.startTimer(minutes)
+  }
+
+  fun cancelSleepTimer() {
+    sleepTimerManager.cancelTimer()
+  }
 
   fun addOrDeleteFromFavorites() {
     reciter?.let { model ->
@@ -95,10 +122,10 @@ class SurasViewModel @Inject constructor(
       it.copy(
         searchQuery = text,
         suras = if (text.isNotEmpty() && text.isNotBlank()) {
-          surasList.filter { reciter ->
-            reciter.name.uppercase().contains(uiState.value.searchQuery.trim().uppercase())
+          surasList.filter { sura ->
+            sura.name.uppercase().contains(text.trim().uppercase())
           }
-        } else surasList
+        } else surasList.toList()
       )
     }
   }
@@ -108,9 +135,8 @@ class SurasViewModel @Inject constructor(
       it.copy(
         isSearching = !it.isSearching,
         searchQuery = "",
-        suras = surasList
+        suras = surasList.toList()
       )
     }
   }
-  //endregion
 }

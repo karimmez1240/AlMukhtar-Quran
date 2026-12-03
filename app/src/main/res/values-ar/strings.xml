@@ -2,6 +2,9 @@
 <resources>
     <!-- App -->
     <string name="app_name">المختار للقرآن الكريم</string>
+    <string name="dedication_title">صدقة جارية</string>
+    <string name="dedication_message">تم تطوير التطبيق صدقة جارية على أخي المرحوم مختار، رحمه الله وأسكنه فسيح جناته. نسألكم الدعاء له بالرحمة والمغفرة.</string>
+    <string name="dedication_confirm_button">اللهم آمين</string>
     <string name="app_version">الإصدار : %1$s</string>
 
     <!-- Common -->
@@ -41,4 +44,15 @@
     <string name="controller_play">تشغيل السورة</string>
     <string name="controller_pause">إيقاف السورة</string>
 
+
+    <!-- Continue Listening & Sleep Timer -->
+    <string name="continue_listening_label">متابعة الاستماع</string>
+    <string name="continue_listening_subtitle">سورة %1$s • %2$s</string>
+    <string name="sleep_timer_title">مؤقت النوم</string>
+    <string name="sleep_timer_minutes">%d دقيقة</string>
+    <string name="sleep_timer_cancel">إلغاء المؤقت</string>
+    <string name="sleep_timer_set_toast">تم ضبط مؤقت النوم على %d دقيقة</string>
+    <string name="sleep_timer_cancelled_toast">تم إلغاء مؤقت النوم</string>
+    <string name="controller_next">السورة التالية</string>
+    <string name="controller_prev">السورة السابقة</string>
 </resources>

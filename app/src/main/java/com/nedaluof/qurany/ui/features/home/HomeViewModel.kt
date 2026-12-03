@@ -18,7 +18,6 @@ class HomeViewModel @Inject constructor(
   private val appRepository: AppRepository
 ) : ViewModel() {
 
-  //region variables
   private val _isCurrentLanguageEnglish = MutableStateFlow(appRepository.isCurrentLanguageEnglish())
   val isCurrentLanguageEnglish = _isCurrentLanguageEnglish.asStateFlow()
 
@@ -28,9 +27,14 @@ class HomeViewModel @Inject constructor(
       initialValue = false,
       started = SharingStarted.WhileSubscribed(5000)
     )
-  //endregion
 
-  //region logic
+  val lastPlaybackState = appRepository.lastPlaybackStateFlow
+    .stateIn(
+      scope = viewModelScope,
+      initialValue = appRepository.getLastPlaybackState(),
+      started = SharingStarted.WhileSubscribed(5000)
+    )
+
   fun changeDayNightMode() {
     appRepository.flipNightMode()
   }
@@ -39,5 +43,4 @@ class HomeViewModel @Inject constructor(
     appRepository.updateCurrentLanguage()
     _isCurrentLanguageEnglish.value = appRepository.isCurrentLanguageEnglish()
   }
-  //endregion
 }

@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nedaluof.data.repositories.app.AppRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -26,5 +28,12 @@ class MainViewModel @Inject constructor(
       initialValue = false,
       started = SharingStarted.WhileSubscribed(5000)
     )
+
+  private val _showDedicationDialog = MutableStateFlow(true)
+  val showDedicationDialog = _showDedicationDialog.asStateFlow()
+
+  fun dismissDedicationDialog() {
+    _showDedicationDialog.value = false
+  }
   //endregion
 }

@@ -6,4 +6,9 @@ package com.nedaluof.data.datasource.localsource.preferences
 object PreferencesKeys {
   const val NIGHT_MODE_KEY = "NIGHT_MODE_KEY"
   const val LANGUAGE_KEY = "LANGUAGE_KEY"
+  const val LAST_RECITER_ID_KEY = "LAST_RECITER_ID_KEY"
+  const val LAST_RECITER_NAME_KEY = "LAST_RECITER_NAME_KEY"
+  const val LAST_SURA_ID_KEY = "LAST_SURA_ID_KEY"
+  const val LAST_SURA_NAME_KEY = "LAST_SURA_NAME_KEY"
+  const val LAST_POSITION_MS_KEY = "LAST_POSITION_MS_KEY"
 }

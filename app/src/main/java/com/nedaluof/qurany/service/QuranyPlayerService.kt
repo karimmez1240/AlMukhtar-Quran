@@ -3,30 +3,49 @@
 package com.nedaluof.qurany.service
 
 import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.nedaluof.data.util.catchOn
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Created by nedaluof on 12/27/2020.
  * Updated by nedaluof on 6/13/2024.
  */
+@AndroidEntryPoint
 class QuranyPlayerService : MediaSessionService() {
 
-  //region variables
-  private var mediaSession: MediaSession? = null
-  //endregion
+  @Inject
+  lateinit var sleepTimerManager: SleepTimerManager
 
-  //region logic
+  private var mediaSession: MediaSession? = null
+
   override fun onCreate() {
     super.onCreate()
     catchOn({
-      mediaSession = MediaSession.Builder(
-        this, ExoPlayer.Builder(this).build()
-      ).setShowPlayButtonIfPlaybackIsSuppressed(false).build()
+      val audioAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+        .build()
+
+      val player = ExoPlayer.Builder(this)
+        .setAudioAttributes(audioAttributes, true)
+        .setHandleAudioBecomingNoisy(true)
+        .build()
+
+      mediaSession = MediaSession.Builder(this, player)
+        .setShowPlayButtonIfPlaybackIsSuppressed(false)
+        .build()
+
+      sleepTimerManager.setOnTimerFinishedListener {
+        mediaSession?.player?.pause()
+      }
     })
   }
 
@@ -49,5 +68,4 @@ class QuranyPlayerService : MediaSessionService() {
     }
     super.onDestroy()
   }
-  //endregion
 }

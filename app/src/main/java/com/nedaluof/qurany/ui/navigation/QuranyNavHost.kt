@@ -29,7 +29,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun QuranyNavHost(
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  showDedicationDialog: Boolean = false,
+  onDismissDedicationDialog: () -> Unit = {}
 ) {
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -48,19 +50,34 @@ fun QuranyNavHost(
     }
     composable(QuranyScreens.HOME.route) {
       HomeScreen(
+        showDedicationDialog = showDedicationDialog,
+        onDismissDedicationDialog = onDismissDedicationDialog,
+        onContinueListening = { reciterId ->
+          navController.navigate("${QuranyScreens.SURAS.route}/$reciterId?auto_resume=true")
+        },
         onReciterClicked = { reciterId ->
-          navController.navigate("${QuranyScreens.SURAS.route}/$reciterId")
+          navController.navigate("${QuranyScreens.SURAS.route}/$reciterId?auto_resume=false")
         }
       )
     }
     composable(
-      route = "${QuranyScreens.SURAS.route}/{reciter_id}",
-      arguments = listOf(navArgument("reciter_id") {
-        type = NavType.IntType
-      })
+      route = "${QuranyScreens.SURAS.route}/{reciter_id}?auto_resume={auto_resume}",
+      arguments = listOf(
+        navArgument("reciter_id") { type = NavType.IntType },
+        navArgument("auto_resume") {
+          type = NavType.BoolType
+          defaultValue = false
+        }
+      )
     ) { backStackEntry ->
-      backStackEntry.arguments?.getInt("reciter_id")?.let { reciterId ->
-        SurasScreen(reciterId = reciterId, onBackPressed = navController::popBackStack)
+      val reciterId = backStackEntry.arguments?.getInt("reciter_id")
+      val autoResume = backStackEntry.arguments?.getBoolean("auto_resume") ?: false
+      reciterId?.let { id ->
+        SurasScreen(
+          reciterId = id,
+          autoResume = autoResume,
+          onBackPressed = navController::popBackStack
+        )
       }
     }
   }

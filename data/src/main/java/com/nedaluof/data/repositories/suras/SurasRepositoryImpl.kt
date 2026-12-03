@@ -293,7 +293,7 @@ class SurasRepositoryImpl @Inject constructor(
   )
 
   private fun getSuraIndex(id: Int) = when {
-    id < 9 -> "00$id"
+    id < 10 -> "00$id"
     id in 10..99 -> "0$id"
     else -> id.toString()
   }

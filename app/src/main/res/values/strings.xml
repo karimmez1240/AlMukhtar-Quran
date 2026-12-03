@@ -3,6 +3,9 @@
     <!-- App -->
     <string name="app_name">Al-Mukhtar Quran</string>
     <string name="app_powered_by" translatable="false">Al-Mukhtar Quran</string>
+    <string name="dedication_title">Sadaqah Jariyah</string>
+    <string name="dedication_message">This app was developed as an ongoing charity (Sadaqah Jariyah) for my late brother Mokhtar. Please remember him in your prayers.</string>
+    <string name="dedication_confirm_button">Ameen</string>
     <string name="app_version">version : %1$s</string>
     <string name="notification_channel_des" translatable="false">Al-Mukhtar Quran Notification Channel</string>
     <string name="notification_id" translatable="false">Al-Mukhtar Quran</string>
@@ -45,4 +48,15 @@
     <string name="controller_play">player play</string>
     <string name="controller_pause">player pause</string>
 
+
+    <!-- Continue Listening & Sleep Timer -->
+    <string name="continue_listening_label">Continue Listening</string>
+    <string name="continue_listening_subtitle">%1$s • %2$s</string>
+    <string name="sleep_timer_title">Sleep Timer</string>
+    <string name="sleep_timer_minutes">%d minutes</string>
+    <string name="sleep_timer_cancel">Cancel Timer</string>
+    <string name="sleep_timer_set_toast">Sleep timer set for %d minutes</string>
+    <string name="sleep_timer_cancelled_toast">Sleep timer cancelled</string>
+    <string name="controller_next">Next sura</string>
+    <string name="controller_prev">Previous sura</string>
 </resources>
