@@ -15,20 +15,32 @@ plugins {
 android {
   signingConfigs {
     create("release") {
-      val localPropsFile = rootProject.file("local.properties")
-      if (localPropsFile.exists()) {
-        val properties = Properties().apply {
-          load(localPropsFile.inputStream())
-        }
-        val alias = properties.getProperty("signing.keyAlias")
-        val keyPass = properties.getProperty("signing.keyPassword")
-        val storePath = properties.getProperty("signing.storeFile")
-        val storePass = properties.getProperty("signing.storePassword")
-        if (!alias.isNullOrBlank() && !keyPass.isNullOrBlank() && !storePath.isNullOrBlank() && !storePass.isNullOrBlank()) {
-          keyAlias = alias
-          keyPassword = keyPass
-          storeFile = file(storePath)
-          storePassword = storePass
+      val envStorePath = System.getenv("SIGNING_STORE_FILE")
+      val envAlias = System.getenv("SIGNING_KEY_ALIAS")
+      val envKeyPass = System.getenv("SIGNING_KEY_PASSWORD")
+      val envStorePass = System.getenv("SIGNING_STORE_PASSWORD")
+
+      if (!envStorePath.isNullOrBlank() && !envAlias.isNullOrBlank() && !envKeyPass.isNullOrBlank() && !envStorePass.isNullOrBlank()) {
+        storeFile = file(envStorePath)
+        keyAlias = envAlias
+        keyPassword = envKeyPass
+        storePassword = envStorePass
+      } else {
+        val localPropsFile = rootProject.file("local.properties")
+        if (localPropsFile.exists()) {
+          val properties = Properties().apply {
+            load(localPropsFile.inputStream())
+          }
+          val alias = properties.getProperty("signing.keyAlias")
+          val keyPass = properties.getProperty("signing.keyPassword")
+          val storePath = properties.getProperty("signing.storeFile")
+          val storePass = properties.getProperty("signing.storePassword")
+          if (!alias.isNullOrBlank() && !keyPass.isNullOrBlank() && !storePath.isNullOrBlank() && !storePass.isNullOrBlank()) {
+            keyAlias = alias
+            keyPassword = keyPass
+            storeFile = file(storePath)
+            storePassword = storePass
+          }
         }
       }
     }
