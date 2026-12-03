@@ -48,6 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.nedaluof.data.model.ReciterModel
 import com.nedaluof.data.model.SuraModel
+import com.nedaluof.data.util.QuranLetterCounts
 import com.nedaluof.qurany.R
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.service.QuranyDownloadService
@@ -94,6 +96,7 @@ import com.nedaluof.qurany.ui.theme.QuranyTheme
 import com.nedaluof.qurany.util.isInternetAvailable
 import com.nedaluof.qurany.util.toast
 import kotlinx.coroutines.delay
+import java.text.NumberFormat
 import java.util.Locale
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -110,6 +113,8 @@ fun SurasScreen(
   val suraToPlay by remember { viewModel.currentPlayingSura }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val sleepTimerSeconds by viewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
+  val totalLetters by viewModel.totalLettersListened.collectAsStateWithLifecycle()
+  var pendingLetters by remember { mutableDoubleStateOf(0.0) }
   val mediaController by rememberManagedMediaController()
 
   var hasAutoResumed by remember { mutableStateOf(false) }
@@ -189,8 +194,21 @@ fun SurasScreen(
       totalDurationMs = dur
       isPlaying = mediaController?.isPlaying == true
       tickCount++
-      if (isPlaying && tickCount % 5 == 0) {
-        suraToPlay?.let { viewModel.savePlaybackProgress(it, pos) }
+      if (isPlaying && dur > 0L) {
+        val currentSura = suraToPlay
+        if (currentSura != null) {
+          val suraLetters = QuranLetterCounts.getLettersForSura(currentSura.id)
+          val lettersPerSecond = suraLetters.toDouble() / (dur.toDouble() / 1000.0)
+          pendingLetters += lettersPerSecond
+          if (pendingLetters >= 1.0) {
+            val whole = pendingLetters.toLong()
+            pendingLetters -= whole.toDouble()
+            viewModel.addLettersListened(whole)
+          }
+          if (tickCount % 5 == 0) {
+            viewModel.savePlaybackProgress(currentSura, pos)
+          }
+        }
       }
       delay(1000L)
     }
@@ -313,6 +331,7 @@ fun SurasScreen(
             currentPositionMs = currentPositionMs,
             totalDurationMs = totalDurationMs,
             sleepTimerSeconds = sleepTimerSeconds,
+            totalHasanaat = totalLetters * 10L,
             onSeekTo = { newPos ->
               currentPositionMs = newPos
               mediaController?.seekTo(newPos)
@@ -437,6 +456,7 @@ private fun ComposePlayerSheet(
   currentPositionMs: Long,
   totalDurationMs: Long,
   sleepTimerSeconds: Long?,
+  totalHasanaat: Long = 0L,
   onSeekTo: (Long) -> Unit,
   onPlayPause: () -> Unit,
   onNext: () -> Unit,
@@ -470,6 +490,17 @@ private fun ComposePlayerSheet(
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f)
         )
+        Text(
+          text = NumberFormat.getInstance(Locale.US).format(totalHasanaat),
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.secondary,
+          modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
         IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onSleepTimerClick) {
           Icon(
             imageVector = Icons.Rounded.Bedtime,

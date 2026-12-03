@@ -24,11 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +53,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,6 +70,7 @@ import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavHost
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavScreens
 import com.nedaluof.qurany.ui.theme.QuranyTheme
+import java.text.NumberFormat
 import java.util.Locale
 
 /**
@@ -85,6 +90,8 @@ fun HomeScreen(
   val lastPlaybackState by viewModel.lastPlaybackState.collectAsStateWithLifecycle()
   val showDedicationDialog by viewModel.showDedicationDialog.collectAsStateWithLifecycle()
   val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+  val totalLetters by viewModel.totalLettersListened.collectAsStateWithLifecycle()
+  var showResetHasanaatDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
   val homeContext = LocalContext.current
 
   Scaffold(
@@ -107,6 +114,17 @@ fun HomeScreen(
         .padding(paddingValues)
         .fillMaxSize()
     ) {
+      HasanaatCounterCard(
+        totalLetters = totalLetters,
+        onCardClick = {
+          navController.navigate(HomeBottomNavScreens.Rewards.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+          }
+        },
+        onResetClick = { showResetHasanaatDialog = true }
+      )
       lastPlaybackState?.let { state ->
         ContinueListeningBanner(
           state = state,
@@ -207,6 +225,130 @@ fun HomeScreen(
           }
         }
       )
+    }
+    if (showResetHasanaatDialog) {
+      AlertDialog(
+        onDismissRequest = { showResetHasanaatDialog = false },
+        title = { Text(text = stringResource(id = R.string.hasanaat_reset_title), fontWeight = FontWeight.Bold) },
+        text = { Text(text = stringResource(id = R.string.hasanaat_reset_message)) },
+        confirmButton = {
+          Button(onClick = {
+            viewModel.resetHasanaatCounter()
+            showResetHasanaatDialog = false
+          }) {
+            Text(text = stringResource(id = R.string.hasanaat_reset_confirm))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { showResetHasanaatDialog = false }) {
+            Text(text = stringResource(id = R.string.cancel_label))
+          }
+        }
+      )
+    }
+  }
+}
+
+@Composable
+private fun HasanaatCounterCard(
+  totalLetters: Long,
+  onCardClick: () -> Unit,
+  onResetClick: () -> Unit
+) {
+  val numberFormat = NumberFormat.getInstance(Locale.US)
+  val totalHasanaat = totalLetters * 10L
+  val ringProgress = if (totalLetters == 0L) 0f else {
+    val mod = (totalLetters % 1000L).toFloat() / 1000f
+    if (mod == 0f) 1f else mod.coerceAtLeast(0.08f)
+  }
+
+  Card(
+    onClick = onCardClick,
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(horizontal = 12.dp, vertical = 6.dp)
+      .tvFocusHighlight(RoundedCornerShape(16.dp)),
+    shape = RoundedCornerShape(16.dp),
+    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+  ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Box(
+          modifier = Modifier.size(76.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          CircularProgressIndicator(
+            progress = { ringProgress },
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.secondary,
+            trackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
+            strokeWidth = 6.dp,
+            strokeCap = StrokeCap.Round
+          )
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+              text = numberFormat.format(totalLetters),
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+              text = stringResource(id = R.string.hasanaat_letters_unit),
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = numberFormat.format(totalHasanaat),
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary
+          )
+          Text(
+            text = stringResource(id = R.string.hasanaat_estimated_label),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+          )
+          Text(
+            text = stringResource(id = R.string.hasanaat_formula_caption),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+          )
+        }
+      }
+
+      if (totalLetters > 0L) {
+        IconButton(
+          onClick = onResetClick,
+          modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(2.dp)
+            .size(32.dp)
+            .tvFocusHighlight(CircleShape)
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Refresh,
+            contentDescription = stringResource(id = R.string.hasanaat_reset_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.size(18.dp)
+          )
+        }
+      }
     }
   }
 }
@@ -369,7 +511,8 @@ private fun BottomNavigationBar(
   ) {
     listOf(
       HomeBottomNavScreens.Reciters,
-      HomeBottomNavScreens.MyReciters
+      HomeBottomNavScreens.MyReciters,
+      HomeBottomNavScreens.Rewards
     ).forEach { navigationItem ->
       NavigationBarItem(
         selected = currentDestination == navigationItem.route, label = {

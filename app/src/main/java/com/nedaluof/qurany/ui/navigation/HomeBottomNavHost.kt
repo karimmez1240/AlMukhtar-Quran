@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.nedaluof.qurany.R
 import com.nedaluof.qurany.ui.features.reciters.RecitersScreen
+import com.nedaluof.qurany.ui.features.rewards.RewardsScreen
 
 /**
  * Created By NedaluOf - 6/16/2024.

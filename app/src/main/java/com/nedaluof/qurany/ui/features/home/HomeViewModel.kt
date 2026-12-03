@@ -53,6 +53,17 @@ class HomeViewModel @Inject constructor(
     _showDedicationDialog.value = false
   }
 
+  val totalLettersListened = appRepository.totalLettersListenedFlow
+    .stateIn(
+      scope = viewModelScope,
+      initialValue = 0L,
+      started = SharingStarted.WhileSubscribed(5000)
+    )
+
+  fun resetHasanaatCounter() {
+    appRepository.resetHasanaatCounter()
+  }
+
   fun dismissUpdateDialog() {
     _availableUpdate.value = null
   }

@@ -65,4 +65,23 @@
     <string name="update_available_message">A new version of Al-Mukhtar Quran is available. Tap Update Now to download the latest release.</string>
     <string name="update_now_button">Update Now</string>
     <string name="update_later_button">Later</string>
+
+    <!-- Hasanaat Counter -->
+    <string name="hasanaat_estimated_label">Estimated Hasanaat</string>
+    <string name="hasanaat_formula_caption">1 letter = 1 good deed × 10 • Allah multiplies for whom He wills</string>
+    <string name="hasanaat_letters_unit">letters</string>
+    <string name="hasanaat_reset_title">Reset Hasanaat Counter</string>
+    <string name="hasanaat_reset_message">Are you sure you want to reset the counter to zero?</string>
+    <string name="hasanaat_reset_confirm">Reset</string>
+
+    <!-- Rewards -->
+    <string name="rewards_nav_label">Rewards</string>
+    <string name="rewards_title">Spiritual Rewards</string>
+    <string name="rewards_next_unlock">Next unlock: %1$s (%2$s letters left)</string>
+    <string name="rewards_all_unlocked">All rewards unlocked! May Allah accept your deeds.</string>
+    <string name="reward_unlocked_badge">Unlocked</string>
+    <string name="reward_locked_badge">Locked • %1$s letters</string>
+    <string name="tasbih_tap_button">Tasbih</string>
+    <string name="tasbih_reset">Reset</string>
+    <string name="tasbih_total_label">Total Tasbih: %1$s</string>
 </resources>

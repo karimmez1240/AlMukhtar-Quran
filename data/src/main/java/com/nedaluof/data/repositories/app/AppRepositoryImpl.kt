@@ -7,6 +7,8 @@ import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.LAST
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.LAST_SURA_ID_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.LAST_SURA_NAME_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.NIGHT_MODE_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.TASBIH_COUNT_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.TOTAL_LETTERS_LISTENED_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesManager
 import com.nedaluof.data.model.LastPlaybackState
 import kotlinx.coroutines.flow.Flow
@@ -15,21 +17,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Created by NedaluOf on 12/9/2022.
- */
 @Singleton
 class AppRepositoryImpl @Inject constructor(
   private val preferencesManager: PreferencesManager
 ) : AppRepository {
 
-  //region variables
   private val isNightModeEnabledFlow = MutableStateFlow(false)
   private val _lastPlaybackStateFlow = MutableStateFlow(loadLastPlaybackFromPrefs())
   override val lastPlaybackStateFlow: Flow<LastPlaybackState?> = _lastPlaybackStateFlow.asStateFlow()
-  //endregion
 
-  //region logic
+  private val _totalLettersListenedFlow = MutableStateFlow(
+    preferencesManager.getFromPreferences(TOTAL_LETTERS_LISTENED_KEY, 0L) ?: 0L
+  )
+  override val totalLettersListenedFlow: Flow<Long> = _totalLettersListenedFlow.asStateFlow()
+
+  private val _tasbihCountFlow = MutableStateFlow(
+    preferencesManager.getFromPreferences(TASBIH_COUNT_KEY, 0L) ?: 0L
+  )
+  override val tasbihCountFlow: Flow<Long> = _tasbihCountFlow.asStateFlow()
+
   override fun isNightModeEnabled(): Flow<Boolean> {
     isNightModeEnabledFlow.value =
       preferencesManager.getFromPreferences(NIGHT_MODE_KEY, false) == true
@@ -66,6 +72,29 @@ class AppRepositoryImpl @Inject constructor(
 
   override fun getLastPlaybackState(): LastPlaybackState? = _lastPlaybackStateFlow.value
 
+  override fun addLettersListened(letters: Long) {
+    if (letters <= 0L) return
+    val updated = _totalLettersListenedFlow.value + letters
+    preferencesManager.addToPreferences(TOTAL_LETTERS_LISTENED_KEY, updated)
+    _totalLettersListenedFlow.value = updated
+  }
+
+  override fun resetHasanaatCounter() {
+    preferencesManager.addToPreferences(TOTAL_LETTERS_LISTENED_KEY, 0L)
+    _totalLettersListenedFlow.value = 0L
+  }
+
+  override fun incrementTasbih() {
+    val updated = _tasbihCountFlow.value + 1L
+    preferencesManager.addToPreferences(TASBIH_COUNT_KEY, updated)
+    _tasbihCountFlow.value = updated
+  }
+
+  override fun resetTasbih() {
+    preferencesManager.addToPreferences(TASBIH_COUNT_KEY, 0L)
+    _tasbihCountFlow.value = 0L
+  }
+
   private fun loadLastPlaybackFromPrefs(): LastPlaybackState? {
     val reciterId = preferencesManager.getFromPreferences(LAST_RECITER_ID_KEY, -1) ?: -1
     val suraId = preferencesManager.getFromPreferences(LAST_SURA_ID_KEY, -1) ?: -1
@@ -75,5 +104,4 @@ class AppRepositoryImpl @Inject constructor(
     val positionMs = preferencesManager.getFromPreferences(LAST_POSITION_MS_KEY, 0L) ?: 0L
     return LastPlaybackState(reciterId, reciterName, suraId, suraName, positionMs)
   }
-  //endregion
 }

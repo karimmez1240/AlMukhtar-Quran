@@ -13,6 +13,8 @@ import com.nedaluof.qurany.service.SleepTimerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +39,15 @@ class SurasViewModel @Inject constructor(
   val currentPlayingSura = mutableStateOf<SuraModel?>(null)
   val allSuras: List<SuraModel> get() = surasList
   val sleepTimerRemainingSeconds = sleepTimerManager.remainingSeconds
+  val totalLettersListened = appRepository.totalLettersListenedFlow.stateIn(
+    scope = viewModelScope,
+    initialValue = 0L,
+    started = SharingStarted.WhileSubscribed(5000)
+  )
+
+  fun addLettersListened(letters: Long) {
+    appRepository.addLettersListened(letters)
+  }
 
   fun loadReciterSuras(reciterId: Int) {
     viewModelScope.launch {

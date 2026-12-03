@@ -61,4 +61,23 @@
     <string name="update_available_message">يتوفر إصدار أحدث من تطبيق المختار للقرآن الكريم. اضغط تحديث الآن لتحميل النسخة الجديدة.</string>
     <string name="update_now_button">تحديث الآن</string>
     <string name="update_later_button">لاحقاً</string>
+
+    <!-- Hasanaat Counter -->
+    <string name="hasanaat_estimated_label">حسنة مقدّرة</string>
+    <string name="hasanaat_formula_caption">كل حرف بحسنة × 10 • والله يضاعف لمن يشاء</string>
+    <string name="hasanaat_letters_unit">حرف</string>
+    <string name="hasanaat_reset_title">تصفير عداد الحسنات</string>
+    <string name="hasanaat_reset_message">هل أنت متأكد من رغبتك في إعادة العداد إلى الصفر؟</string>
+    <string name="hasanaat_reset_confirm">تصفير</string>
+
+    <!-- Rewards -->
+    <string name="rewards_nav_label">المكافآت</string>
+    <string name="rewards_title">المكافآت الإيمانية</string>
+    <string name="rewards_next_unlock">المكافأة القادمة: %1$s (متبقي %2$s حرف)</string>
+    <string name="rewards_all_unlocked">تم فتح جميع المكافآت! تقبّل الله منكم</string>
+    <string name="reward_unlocked_badge">مفتوح</string>
+    <string name="reward_locked_badge">يُفتح عند %1$s حرف</string>
+    <string name="tasbih_tap_button">سبّح</string>
+    <string name="tasbih_reset">تصفير</string>
+    <string name="tasbih_total_label">إجمالي التسبيحات: %1$s</string>
 </resources>
