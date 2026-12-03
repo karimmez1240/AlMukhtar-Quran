@@ -34,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nedaluof.data.model.ReciterModel
 import com.nedaluof.qurany.R
+import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.ui.theme.QuranyTheme
 
 @Composable
@@ -51,6 +52,7 @@ fun ReciterItem(
     modifier = Modifier
       .fillMaxWidth()
       .padding(horizontal = 12.dp, vertical = 5.dp)
+      .tvFocusHighlight(RoundedCornerShape(16.dp))
   ) {
     Row(
       modifier = Modifier

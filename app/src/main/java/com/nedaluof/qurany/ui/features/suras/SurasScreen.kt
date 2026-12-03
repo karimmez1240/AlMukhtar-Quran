@@ -76,6 +76,7 @@ import androidx.media3.common.util.UnstableApi
 import com.nedaluof.data.model.ReciterModel
 import com.nedaluof.data.model.SuraModel
 import com.nedaluof.qurany.R
+import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.service.QuranyDownloadService
 import com.nedaluof.qurany.ui.common.QuranySearchBar
 import com.nedaluof.qurany.ui.common.QuranySnackBar

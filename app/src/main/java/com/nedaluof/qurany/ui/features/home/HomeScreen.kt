@@ -57,6 +57,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nedaluof.data.model.LastPlaybackState
 import com.nedaluof.qurany.R
+import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavHost
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavScreens
 import com.nedaluof.qurany.ui.theme.QuranyTheme
@@ -163,7 +164,8 @@ private fun ContinueListeningBanner(
     onClick = onClick,
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = 12.dp, vertical = 8.dp),
+      .padding(horizontal = 12.dp, vertical = 8.dp)
+      .tvFocusHighlight(RoundedCornerShape(12.dp)),
     shape = RoundedCornerShape(12.dp),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
     colors = CardDefaults.cardColors(
