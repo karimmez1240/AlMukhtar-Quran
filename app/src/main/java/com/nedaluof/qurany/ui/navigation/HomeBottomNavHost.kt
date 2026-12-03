@@ -28,6 +28,9 @@ fun HomeBottomNavHost(
     composable(HomeBottomNavScreens.MyReciters.route) {
       RecitersScreen(isForFavorites = true, onReciterClicked = onReciterClicked)
     }
+    composable(HomeBottomNavScreens.Rewards.route) {
+      RewardsScreen()
+    }
   }
 }
 
@@ -45,5 +48,9 @@ sealed class HomeBottomNavScreens(
 
   data object MyReciters : HomeBottomNavScreens(
     "favorites_screen", R.string.favorites_nav_label, R.drawable.ic_favorite_navigation
+  )
+
+  data object Rewards : HomeBottomNavScreens(
+    "rewards_screen", R.string.rewards_nav_label, R.drawable.ic_opened_quran
   )
 }
