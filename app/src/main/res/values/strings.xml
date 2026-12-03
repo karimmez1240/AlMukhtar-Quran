@@ -59,4 +59,10 @@
     <string name="sleep_timer_cancelled_toast">Sleep timer cancelled</string>
     <string name="controller_next">Next sura</string>
     <string name="controller_prev">Previous sura</string>
+
+    <!-- In-App Update -->
+    <string name="update_available_title">Update Available (v%1$s)</string>
+    <string name="update_available_message">A new version of Al-Mukhtar Quran is available. Tap Update Now to download the latest release.</string>
+    <string name="update_now_button">Update Now</string>
+    <string name="update_later_button">Later</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.nedaluof.qurany.ui.navigation
 
+import android.app.UiModeManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +20,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.nedaluof.qurany.R
+import com.nedaluof.qurany.service.QuranyPlayerService
 import com.nedaluof.qurany.ui.features.home.HomeScreen
 import com.nedaluof.qurany.ui.features.splash.SplashScreen
 import com.nedaluof.qurany.ui.features.suras.SurasScreen
@@ -24,9 +29,6 @@ import com.nedaluof.qurany.util.toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Created By NedaluOf - 6/8/2024.
- */
 @Composable
 fun QuranyNavHost(
   modifier: Modifier = Modifier
@@ -36,6 +38,10 @@ fun QuranyNavHost(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var isBackPressedCounter by remember { mutableIntStateOf(0) }
+  val isTv = remember {
+    val uiModeManager = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+    uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+  }
 
   NavHost(
     modifier = modifier,
@@ -53,6 +59,10 @@ fun QuranyNavHost(
         },
         onReciterClicked = { reciterId ->
           navController.navigate("${QuranyScreens.SURAS.route}/$reciterId?auto_resume=false")
+        },
+        onExitApp = {
+          context.stopService(Intent(context, QuranyPlayerService::class.java))
+          context.getActivity()?.finishAffinity()
         }
       )
     }
@@ -72,23 +82,30 @@ fun QuranyNavHost(
         SurasScreen(
           reciterId = id,
           autoResume = autoResume,
-          onBackPressed = navController::popBackStack
+          onBackPressed = { navController.popBackStack() }
         )
       }
     }
   }
 
-  BackHandler {
+  BackHandler(enabled = navBackStackEntry?.destination?.route != QuranyScreens.SPLASH.route) {
     when (navBackStackEntry?.destination?.route) {
       QuranyScreens.HOME.route -> {
-        isBackPressedCounter++
-        context.toast(R.string.alert_exit_app_message)
-        scope.launch {
-          delay(2000L)
-          isBackPressedCounter = 0
-        }
-        if (isBackPressedCounter >= 2) {
-          context.getActivity()?.finish()
+        if (isTv) {
+          context.stopService(Intent(context, QuranyPlayerService::class.java))
+          context.getActivity()?.finishAffinity()
+        } else {
+          isBackPressedCounter++
+          if (isBackPressedCounter >= 2) {
+            context.stopService(Intent(context, QuranyPlayerService::class.java))
+            context.getActivity()?.finishAffinity()
+          } else {
+            context.toast(R.string.alert_exit_app_message)
+            scope.launch {
+              delay(2000L)
+              isBackPressedCounter = 0
+            }
+          }
         }
       }
 

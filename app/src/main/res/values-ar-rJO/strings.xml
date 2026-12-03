@@ -55,4 +55,10 @@
     <string name="sleep_timer_cancelled_toast">تم إلغاء مؤقت النوم</string>
     <string name="controller_next">السورة التالية</string>
     <string name="controller_prev">السورة السابقة</string>
+
+    <!-- In-App Update -->
+    <string name="update_available_title">يتوفر تحديث جديد (v%1$s)</string>
+    <string name="update_available_message">يتوفر إصدار أحدث من تطبيق المختار للقرآن الكريم. اضغط تحديث الآن لتحميل النسخة الجديدة.</string>
+    <string name="update_now_button">تحديث الآن</string>
+    <string name="update_later_button">لاحقاً</string>
 </resources>

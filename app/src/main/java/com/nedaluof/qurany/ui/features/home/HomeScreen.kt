@@ -1,6 +1,7 @@
 package com.nedaluof.qurany.ui.features.home
 
 import android.app.LocaleManager
+import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
@@ -18,9 +19,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircleFilled
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,13 +76,16 @@ fun HomeScreen(
   modifier: Modifier = Modifier,
   viewModel: HomeViewModel = hiltViewModel(),
   onContinueListening: (reciterId: Int) -> Unit = {},
-  onReciterClicked: (reciterId: Int) -> Unit = {}
+  onReciterClicked: (reciterId: Int) -> Unit = {},
+  onExitApp: () -> Unit = {}
 ) {
   val navController = rememberNavController()
   val isCurrentLanguageEnglish by viewModel.isCurrentLanguageEnglish.collectAsStateWithLifecycle()
   val isNightModeEnabled by viewModel.isNightModeEnabled.collectAsStateWithLifecycle()
   val lastPlaybackState by viewModel.lastPlaybackState.collectAsStateWithLifecycle()
   val showDedicationDialog by viewModel.showDedicationDialog.collectAsStateWithLifecycle()
+  val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+  val homeContext = LocalContext.current
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
@@ -86,7 +94,8 @@ fun HomeScreen(
         isNightModeEnabled = isNightModeEnabled,
         isCurrentLanguageEnglish = isCurrentLanguageEnglish,
         onChangeDayNightMode = viewModel::changeDayNightMode,
-        onChangeAppLanguage = viewModel::changeAppLanguage
+        onChangeAppLanguage = viewModel::changeAppLanguage,
+        onExitApp = onExitApp
       )
     },
     bottomBar = {
@@ -148,6 +157,53 @@ fun HomeScreen(
             Button(onClick = viewModel::dismissDedicationDialog) {
               Text(text = stringResource(id = R.string.dedication_confirm_button))
             }
+          }
+        }
+      )
+    } else if (availableUpdate != null) {
+      val updateInfo = availableUpdate!!
+      AlertDialog(
+        onDismissRequest = viewModel::dismissUpdateDialog,
+        icon = {
+          Icon(
+            imageVector = Icons.Rounded.SystemUpdate,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(36.dp)
+          )
+        },
+        title = {
+          Text(
+            text = stringResource(id = R.string.update_available_title, updateInfo.versionName),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+          )
+        },
+        text = {
+          Text(
+            text = stringResource(id = R.string.update_available_message),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+          )
+        },
+        confirmButton = {
+          Button(onClick = {
+            runCatching {
+              homeContext.startActivity(
+                Intent(Intent.ACTION_VIEW, updateInfo.downloadUrl.toUri())
+              )
+            }
+            viewModel.dismissUpdateDialog()
+          }) {
+            Text(text = stringResource(id = R.string.update_now_button))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = viewModel::dismissUpdateDialog) {
+            Text(text = stringResource(id = R.string.update_later_button))
           }
         }
       )
@@ -235,6 +291,7 @@ fun QuranyTobBar(
   isNightModeEnabled: Boolean = false,
   onChangeDayNightMode: () -> Unit = {},
   onChangeAppLanguage: () -> Unit = {},
+  onExitApp: () -> Unit = {},
 ) {
   val context = LocalContext.current
   Box(
@@ -249,6 +306,7 @@ fun QuranyTobBar(
       verticalAlignment = Alignment.CenterVertically
     ) {
       TextButton(
+        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)),
         onClick = {
           val languageCode = if (isCurrentLanguageEnglish) "ar" else "en"
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -267,12 +325,24 @@ fun QuranyTobBar(
         )
       }
       IconButton(
+        modifier = Modifier.tvFocusHighlight(CircleShape),
         onClick = onChangeDayNightMode,
       ) {
         Icon(
           painter = painterResource(id = if (isNightModeEnabled) R.drawable.ic_light_mode else R.drawable.ic_night_mode),
           contentDescription = "change app theme between light and night",
           tint = Color.Unspecified
+        )
+      }
+      Spacer(modifier = Modifier.weight(1f))
+      IconButton(
+        modifier = Modifier.tvFocusHighlight(CircleShape),
+        onClick = onExitApp,
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.PowerSettingsNew,
+          contentDescription = "Exit App",
+          tint = Color.White
         )
       }
     }

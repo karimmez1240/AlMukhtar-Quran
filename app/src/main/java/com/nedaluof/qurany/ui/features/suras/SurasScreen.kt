@@ -56,6 +56,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -111,6 +118,7 @@ fun SurasScreen(
   var currentPositionMs by remember { mutableLongStateOf(0L) }
   var totalDurationMs by remember { mutableLongStateOf(0L) }
   var showSleepTimerDialog by remember { mutableStateOf(false) }
+  val playPauseFocusRequester = remember { FocusRequester() }
 
   LaunchedEffect(Unit) {
     viewModel.loadReciterSuras(reciterId)
@@ -235,6 +243,8 @@ fun SurasScreen(
     controller.play()
 
     viewModel.savePlaybackProgress(sura, startPosition)
+    delay(150L)
+    runCatching { playPauseFocusRequester.requestFocus() }
     context.toast(
       if (isLocal) R.string.alert_sura_playing_locally_message else R.string.alert_sura_playing_online_message
     )
@@ -244,7 +254,40 @@ fun SurasScreen(
   val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
   Scaffold(
-    modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+    modifier = modifier
+      .nestedScroll(scrollBehavior.nestedScrollConnection)
+      .onPreviewKeyEvent { keyEvent ->
+        if (keyEvent.type == KeyEventType.KeyDown && mediaController != null) {
+          when (keyEvent.key) {
+            Key.MediaPlayPause -> {
+              mediaController?.let { if (it.isPlaying) it.pause() else it.play() }
+              true
+            }
+            Key.MediaPlay -> {
+              mediaController?.play()
+              true
+            }
+            Key.MediaPause -> {
+              mediaController?.pause()
+              true
+            }
+            Key.MediaStop -> {
+              mediaController?.stop()
+              viewModel.currentPlayingSura.value = null
+              true
+            }
+            Key.MediaNext -> {
+              if (mediaController?.hasNextMediaItem() == true) mediaController?.seekToNextMediaItem()
+              true
+            }
+            Key.MediaPrevious -> {
+              if (mediaController?.hasPreviousMediaItem() == true) mediaController?.seekToPreviousMediaItem()
+              true
+            }
+            else -> false
+          }
+        } else false
+      },
     topBar = {
       SurasTopBar(
         reciterName = uiState.reciterName,
@@ -265,6 +308,7 @@ fun SurasScreen(
         suraToPlay?.let { sura ->
           ComposePlayerSheet(
             title = sura.playerTitle,
+            playPauseFocusRequester = playPauseFocusRequester,
             isPlaying = isPlaying,
             currentPositionMs = currentPositionMs,
             totalDurationMs = totalDurationMs,
@@ -293,6 +337,7 @@ fun SurasScreen(
             onSleepTimerClick = { showSleepTimerDialog = true },
             onClose = {
               viewModel.savePlaybackProgress(sura, mediaController?.currentPosition ?: 0L)
+              mediaController?.stop()
               viewModel.currentPlayingSura.value = null
             }
           )
@@ -387,6 +432,7 @@ fun SurasScreen(
 @Composable
 private fun ComposePlayerSheet(
   title: String,
+  playPauseFocusRequester: FocusRequester = remember { FocusRequester() },
   isPlaying: Boolean,
   currentPositionMs: Long,
   totalDurationMs: Long,
@@ -424,7 +470,7 @@ private fun ComposePlayerSheet(
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = onSleepTimerClick) {
+        IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onSleepTimerClick) {
           Icon(
             imageVector = Icons.Rounded.Bedtime,
             contentDescription = stringResource(id = R.string.sleep_timer_title),
@@ -440,7 +486,7 @@ private fun ComposePlayerSheet(
             modifier = Modifier.padding(end = 4.dp)
           )
         }
-        IconButton(onClick = onClose) {
+        IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onClose) {
           Icon(
             imageVector = Icons.Default.Close,
             contentDescription = stringResource(id = R.string.cancel_label)
@@ -488,14 +534,14 @@ private fun ComposePlayerSheet(
           horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          IconButton(onClick = onPrevious) {
+          IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onPrevious) {
             Icon(
               imageVector = Icons.Rounded.SkipPrevious,
               contentDescription = stringResource(id = R.string.controller_prev),
               modifier = Modifier.size(30.dp)
             )
           }
-          IconButton(onClick = onRewind10) {
+          IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onRewind10) {
             Icon(
               imageVector = Icons.Rounded.Replay10,
               contentDescription = stringResource(id = R.string.controller_rew),
@@ -517,14 +563,14 @@ private fun ComposePlayerSheet(
               modifier = Modifier.size(30.dp)
             )
           }
-          IconButton(onClick = onForward10) {
+          IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onForward10) {
             Icon(
               imageVector = Icons.Rounded.Forward10,
               contentDescription = stringResource(id = R.string.controller_ffwd),
               modifier = Modifier.size(28.dp)
             )
           }
-          IconButton(onClick = onNext) {
+          IconButton(modifier = Modifier.tvFocusHighlight(CircleShape), onClick = onNext) {
             Icon(
               imageVector = Icons.Rounded.SkipNext,
               contentDescription = stringResource(id = R.string.controller_next),
