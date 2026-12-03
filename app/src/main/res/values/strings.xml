@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App -->
+    <string name="app_name">Al-Mukhtar Quran</string>
+    <string name="app_powered_by" translatable="false">Al-Mukhtar Quran</string>
+    <string name="app_version">version : %1$s</string>
+    <string name="notification_channel_des" translatable="false">Al-Mukhtar Quran Notification Channel</string>
+    <string name="notification_id" translatable="false">Al-Mukhtar Quran</string>
+
+
+    <!-- Common -->
+    <string name="reciters_nav_label">Reciters</string>
+    <string name="favorites_nav_label">Favorites</string>
+    <string name="rewaya_label">Rewaya:</string>
+    <string name="reciters_search_hint_label">Search in reciters</string>
+    <string name="reciter_suras_search_hint_label">Search in reciter suras</string>
+    <string name="no_reciters_label">No reciters</string>
+    <string name="no_reciters_search_label">No reciters match typed text.</string>
+    <string name="no_suras_match_search_query_message">No suras match typed text.</string>
+    <string name="no_favorite_reciters_message">You not added any reciters to your favorites list , try to add one by viewing the reciters list then click on heart button to add it.</string>
+    <string name="sura_count_more_label">There %d Suras</string>
+    <string name="sura_count_one_label">There is only one sura</string>
+    <string name="sura_number_label">Sura No : %d</string>
+    <string name="delete_label">Delete</string>
+    <string name="cancel_label">Cancel</string>
+
+
+    <!-- Alert messages -->
+    <string name="alert_add_to_favorites_success_label">The reciter added to your favorites successfully</string>
+    <string name="alert_remove_from_favorites_title_label">Remove reciter from favorites</string>
+    <string name="alert_remove_from_favorites_description_label">Are you sure to remove ( %s ) from your favorites list</string>
+    <string name="alert_process_success_label">Removed successfully</string>
+    <string name="alert_download_completed_message">Download completed, now you can play the sura in offline mode</string>
+    <string name="alert_download_started_message">Download started please wait</string>
+    <string name="alert_no_internet_message">Make sure you are connected to the internet</string>.
+    <string name="alert_sura_exist_message">The sura is already downloaded, you can run it by hit play button.</string>
+    <string name="alert_sura_playing_locally_message">The sura playing now locally from the device storage</string>
+    <string name="alert_sura_playing_online_message">The sura playing now online</string>
+    <string name="alert_exit_app_message">Please press back again to exit</string>
+
+
+    <!-- Player -->
+    <string name="controller_ffwd">player forward</string>
+    <string name="controller_rew">player rewind</string>
+    <string name="controller_play">player play</string>
+    <string name="controller_pause">player pause</string>
+
+</resources>
