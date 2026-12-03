@@ -1,5 +1,8 @@
 package com.nedaluof.qurany.ui.features.suras
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,20 +32,17 @@ import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -52,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,12 +86,8 @@ import com.nedaluof.qurany.ui.theme.QuranyTheme
 import com.nedaluof.qurany.util.isInternetAvailable
 import com.nedaluof.qurany.util.toast
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Locale
 
-/**
- * Created By NedaluOf - 6/3/2024.
- */
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,13 +102,7 @@ fun SurasScreen(
   val suraToPlay by remember { viewModel.currentPlayingSura }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val sleepTimerSeconds by viewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
-  val coroutineScope = rememberCoroutineScope()
   val mediaController by rememberManagedMediaController()
-  val bottomSheetScaffoldState = rememberBottomSheetScaffoldState(
-    bottomSheetState = rememberStandardBottomSheetState(
-      initialValue = SheetValue.Expanded
-    )
-  )
 
   var hasAutoResumed by remember { mutableStateOf(false) }
   var pendingSeekPositionMs by remember { mutableLongStateOf(0L) }
@@ -127,7 +115,6 @@ fun SurasScreen(
     viewModel.loadReciterSuras(reciterId)
   }
 
-  // Handle auto-resume when navigated from Continue Listening banner
   LaunchedEffect(uiState.suras, autoResume) {
     if (autoResume && !hasAutoResumed && uiState.suras.isNotEmpty()) {
       hasAutoResumed = true
@@ -142,7 +129,6 @@ fun SurasScreen(
     }
   }
 
-  // Listen to player events (auto-advance playlist updates & position saving)
   DisposableEffect(mediaController) {
     val controller = mediaController
     val listener = object : Player.Listener {
@@ -185,7 +171,6 @@ fun SurasScreen(
     }
   }
 
-  // Poll playback position & periodically save progress
   LaunchedEffect(isPlaying, suraToPlay, mediaController) {
     var tickCount = 0
     while (mediaController != null && suraToPlay != null) {
@@ -202,7 +187,6 @@ fun SurasScreen(
     }
   }
 
-  // Start playlist playback when user selects a surah (avoid restarting if already playing via transition)
   LaunchedEffect(suraToPlay, mediaController) {
     val controller = mediaController ?: return@LaunchedEffect
     val sura = suraToPlay
@@ -250,87 +234,120 @@ fun SurasScreen(
     controller.play()
 
     viewModel.savePlaybackProgress(sura, startPosition)
-    bottomSheetScaffoldState.bottomSheetState.expand()
-
     context.toast(
       if (isLocal) R.string.alert_sura_playing_locally_message else R.string.alert_sura_playing_online_message
     )
   }
 
-  BottomSheetScaffold(
-    modifier = modifier,
-    sheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-    sheetPeekHeight = if (suraToPlay == null) 0.dp else 72.dp,
-    sheetDragHandle = null,
-    scaffoldState = bottomSheetScaffoldState,
-    sheetContent = {
-      if (suraToPlay != null) {
-        ComposePlayerSheet(
-          title = suraToPlay?.playerTitle ?: "",
-          isPlaying = isPlaying,
-          currentPositionMs = currentPositionMs,
-          totalDurationMs = totalDurationMs,
-          sleepTimerSeconds = sleepTimerSeconds,
-          onSeekTo = { newPos ->
-            currentPositionMs = newPos
-            mediaController?.seekTo(newPos)
-          },
-          onPlayPause = {
-            mediaController?.let {
-              if (it.isPlaying) it.pause() else it.play()
-            }
-          },
-          onNext = {
-            if (mediaController?.hasNextMediaItem() == true) {
-              mediaController?.seekToNextMediaItem()
-            }
-          },
-          onPrevious = {
-            if (mediaController?.hasPreviousMediaItem() == true) {
-              mediaController?.seekToPreviousMediaItem()
-            }
-          },
-          onForward10 = { mediaController?.seekForward() },
-          onRewind10 = { mediaController?.seekBack() },
-          onSleepTimerClick = { showSleepTimerDialog = true },
-          onClose = {
-            suraToPlay?.let { sura ->
+  val lazyListState = rememberLazyListState()
+  val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+  Scaffold(
+    modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+    topBar = {
+      SurasTopBar(
+        reciterName = uiState.reciterName,
+        isInFavorites = uiState.isReciterInFavorites,
+        isSearching = uiState.isSearching,
+        scrollBehavior = scrollBehavior,
+        onCloseClicked = onBackPressed,
+        onFavoriteClicked = viewModel::addOrDeleteFromFavorites,
+        onSearchClickedClick = viewModel::toggleSearching
+      )
+    },
+    bottomBar = {
+      AnimatedVisibility(
+        visible = suraToPlay != null,
+        enter = slideInVertically(initialOffsetY = { it }),
+        exit = slideOutVertically(targetOffsetY = { it })
+      ) {
+        suraToPlay?.let { sura ->
+          ComposePlayerSheet(
+            title = sura.playerTitle,
+            isPlaying = isPlaying,
+            currentPositionMs = currentPositionMs,
+            totalDurationMs = totalDurationMs,
+            sleepTimerSeconds = sleepTimerSeconds,
+            onSeekTo = { newPos ->
+              currentPositionMs = newPos
+              mediaController?.seekTo(newPos)
+            },
+            onPlayPause = {
+              mediaController?.let {
+                if (it.isPlaying) it.pause() else it.play()
+              }
+            },
+            onNext = {
+              if (mediaController?.hasNextMediaItem() == true) {
+                mediaController?.seekToNextMediaItem()
+              }
+            },
+            onPrevious = {
+              if (mediaController?.hasPreviousMediaItem() == true) {
+                mediaController?.seekToPreviousMediaItem()
+              }
+            },
+            onForward10 = { mediaController?.seekForward() },
+            onRewind10 = { mediaController?.seekBack() },
+            onSleepTimerClick = { showSleepTimerDialog = true },
+            onClose = {
               viewModel.savePlaybackProgress(sura, mediaController?.currentPosition ?: 0L)
+              viewModel.currentPlayingSura.value = null
             }
-            viewModel.currentPlayingSura.value = null
-          }
-        )
+          )
+        }
       }
     }
-  ) {
-    SurasScreenContent(
-      reciterName = uiState.reciterName,
-      surasList = uiState.suras,
-      isInFavorites = uiState.isReciterInFavorites,
-      isSearching = uiState.isSearching,
-      searchText = uiState.searchQuery,
-      onPlayClicked = { sura ->
-        pendingSeekPositionMs = 0L
-        coroutineScope.launch {
-          bottomSheetScaffoldState.bottomSheetState.expand()
+  ) { paddingValues ->
+    Column(
+      Modifier
+        .padding(paddingValues)
+        .fillMaxSize()
+    ) {
+      if (uiState.isSearching) {
+        QuranySearchBar(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp),
+          searchQuery = uiState.searchQuery,
+          onTextChange = viewModel::onSearchTextChange,
+          placeHolder = stringResource(id = R.string.reciter_suras_search_hint_label)
+        )
+      }
+      if (uiState.suras.isNotEmpty()) {
+        LazyColumn(
+          modifier = Modifier.fillMaxSize(),
+          state = lazyListState,
+          contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
+        ) {
+          items(count = uiState.suras.size, key = { uiState.suras[it].id }) { index ->
+            val item = uiState.suras[index]
+            SuraItem(
+              sura = item,
+              onPlayClicked = {
+                pendingSeekPositionMs = 0L
+                viewModel.currentPlayingSura.value = item
+              },
+              onDownloadClicked = {
+                with(context) {
+                  startService(QuranyDownloadService.getIntent(this, item))
+                }
+              }
+            )
+          }
         }
-        viewModel.currentPlayingSura.value = sura
-      },
-      onDownloadClicked = { sura ->
-        with(context) {
-          startService(QuranyDownloadService.getIntent(this, sura))
-        }
-      },
-      onCloseClicked = onBackPressed,
-      onFavoriteClicked = viewModel::addOrDeleteFromFavorites,
-      onSearchClickedClick = viewModel::toggleSearching,
-      onSearchTextChange = viewModel::onSearchTextChange,
-      onScrolled = {
-        coroutineScope.launch {
-          bottomSheetScaffoldState.bottomSheetState.partialExpand()
+      } else if (uiState.isSearching) {
+        Box(modifier = Modifier.fillMaxSize()) {
+          Text(
+            modifier = Modifier
+              .align(Alignment.Center)
+              .padding(horizontal = 18.dp),
+            text = stringResource(id = R.string.no_suras_match_search_query_message),
+            textAlign = TextAlign.Center
+          )
         }
       }
-    )
+    }
   }
 
   if (showSleepTimerDialog) {
@@ -382,130 +399,137 @@ private fun ComposePlayerSheet(
   onSleepTimerClick: () -> Unit,
   onClose: () -> Unit
 ) {
-  Column(
-    modifier = Modifier
-      .fillMaxWidth()
-      .background(MaterialTheme.colorScheme.surface)
-      .navigationBarsPadding()
-      .padding(horizontal = 16.dp, vertical = 12.dp)
+  Surface(
+    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+    shadowElevation = 12.dp,
+    tonalElevation = 4.dp,
+    color = MaterialTheme.colorScheme.surface
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .navigationBarsPadding()
+        .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f)
-      )
-      IconButton(onClick = onSleepTimerClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = onSleepTimerClick) {
           Icon(
             imageVector = Icons.Rounded.Bedtime,
             contentDescription = stringResource(id = R.string.sleep_timer_title),
-            tint = if (sleepTimerSeconds != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            tint = if (sleepTimerSeconds != null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+        if (sleepTimerSeconds != null) {
+          Text(
+            text = formatDuration(sleepTimerSeconds * 1000L),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(end = 4.dp)
+          )
+        }
+        IconButton(onClick = onClose) {
+          Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = stringResource(id = R.string.cancel_label)
           )
         }
       }
-      if (sleepTimerSeconds != null) {
-        Text(
-          text = formatDuration(sleepTimerSeconds * 1000L),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.primary,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.padding(end = 4.dp)
-        )
-      }
-      IconButton(onClick = onClose) {
-        Icon(
-          imageVector = Icons.Default.Close,
-          contentDescription = stringResource(id = R.string.cancel_label)
-        )
-      }
-    }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-      val safeDuration = totalDurationMs.coerceAtLeast(1L)
-      val sliderValue = (currentPositionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        val safeDuration = totalDurationMs.coerceAtLeast(1L)
+        val sliderValue = (currentPositionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
-      Column(modifier = Modifier.fillMaxWidth()) {
-        Slider(
-          value = sliderValue,
-          onValueChange = { fraction ->
-            onSeekTo((fraction * safeDuration).toLong())
-          },
-          colors = SliderDefaults.colors(
-            thumbColor = MaterialTheme.colorScheme.primary,
-            activeTrackColor = MaterialTheme.colorScheme.primary
+        Column(modifier = Modifier.fillMaxWidth()) {
+          Slider(
+            value = sliderValue,
+            onValueChange = { fraction ->
+              onSeekTo((fraction * safeDuration).toLong())
+            },
+            colors = SliderDefaults.colors(
+              thumbColor = MaterialTheme.colorScheme.primary,
+              activeTrackColor = MaterialTheme.colorScheme.primary,
+              inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+            )
           )
-        )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Text(
+              text = formatDuration(currentPositionMs),
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+              text = formatDuration(totalDurationMs),
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween
+          horizontalArrangement = Arrangement.SpaceEvenly,
+          verticalAlignment = Alignment.CenterVertically
         ) {
-          Text(
-            text = formatDuration(currentPositionMs),
-            style = MaterialTheme.typography.labelSmall
-          )
-          Text(
-            text = formatDuration(totalDurationMs),
-            style = MaterialTheme.typography.labelSmall
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.height(6.dp))
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        IconButton(onClick = onPrevious) {
-          Icon(
-            imageVector = Icons.Rounded.SkipPrevious,
-            contentDescription = stringResource(id = R.string.controller_prev),
-            modifier = Modifier.size(30.dp)
-          )
-        }
-        IconButton(onClick = onRewind10) {
-          Icon(
-            imageVector = Icons.Rounded.Replay10,
-            contentDescription = stringResource(id = R.string.controller_rew),
-            modifier = Modifier.size(28.dp)
-          )
-        }
-        Box(
-          modifier = Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onPlayPause),
-          contentAlignment = Alignment.Center
-        ) {
-          Icon(
-            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = stringResource(id = if (isPlaying) R.string.controller_pause else R.string.controller_play),
-            tint = Color.White,
-            modifier = Modifier.size(32.dp)
-          )
-        }
-        IconButton(onClick = onForward10) {
-          Icon(
-            imageVector = Icons.Rounded.Forward10,
-            contentDescription = stringResource(id = R.string.controller_ffwd),
-            modifier = Modifier.size(28.dp)
-          )
-        }
-        IconButton(onClick = onNext) {
-          Icon(
-            imageVector = Icons.Rounded.SkipNext,
-            contentDescription = stringResource(id = R.string.controller_next),
-            modifier = Modifier.size(30.dp)
-          )
+          IconButton(onClick = onPrevious) {
+            Icon(
+              imageVector = Icons.Rounded.SkipPrevious,
+              contentDescription = stringResource(id = R.string.controller_prev),
+              modifier = Modifier.size(30.dp)
+            )
+          }
+          IconButton(onClick = onRewind10) {
+            Icon(
+              imageVector = Icons.Rounded.Replay10,
+              contentDescription = stringResource(id = R.string.controller_rew),
+              modifier = Modifier.size(28.dp)
+            )
+          }
+          Box(
+            modifier = Modifier
+              .size(50.dp)
+              .clip(CircleShape)
+              .background(MaterialTheme.colorScheme.primary)
+              .clickable(onClick = onPlayPause),
+            contentAlignment = Alignment.Center
+          ) {
+            Icon(
+              imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+              contentDescription = stringResource(id = if (isPlaying) R.string.controller_pause else R.string.controller_play),
+              tint = Color.White,
+              modifier = Modifier.size(30.dp)
+            )
+          }
+          IconButton(onClick = onForward10) {
+            Icon(
+              imageVector = Icons.Rounded.Forward10,
+              contentDescription = stringResource(id = R.string.controller_ffwd),
+              modifier = Modifier.size(28.dp)
+            )
+          }
+          IconButton(onClick = onNext) {
+            Icon(
+              imageVector = Icons.Rounded.SkipNext,
+              contentDescription = stringResource(id = R.string.controller_next),
+              modifier = Modifier.size(30.dp)
+            )
+          }
         }
       }
     }
@@ -584,94 +608,20 @@ private fun formatDuration(ms: Long): String {
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SurasScreenContent(
-  modifier: Modifier = Modifier,
-  reciterName: String = "",
-  surasList: List<SuraModel> = emptyList(),
-  isInFavorites: Boolean = false,
-  isSearching: Boolean = false,
-  searchText: String = "",
-  onSearchTextChange: (String) -> Unit = {},
-  onFavoriteClicked: () -> Unit = {},
-  onPlayClicked: (SuraModel) -> Unit = {},
-  onDownloadClicked: (SuraModel) -> Unit = {},
-  onCloseClicked: () -> Unit = {},
-  onScrolled: () -> Unit = {},
-  onSearchClickedClick: () -> Unit = {},
-) {
-  val lazyListState = rememberLazyListState()
-  val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-  LaunchedEffect(lazyListState.isScrollInProgress) {
-    onScrolled()
-  }
-
-  Scaffold(
-    modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-    topBar = {
-      SurasTopBar(
-        reciterName = reciterName,
-        isInFavorites = isInFavorites,
-        isSearching = isSearching,
-        scrollBehavior = scrollBehavior,
-        onCloseClicked = onCloseClicked,
-        onFavoriteClicked = onFavoriteClicked,
-        onSearchClickedClick = onSearchClickedClick
-      )
-    }) { paddingValues ->
-    Column(
-      Modifier
-        .padding(paddingValues)
-        .fillMaxSize()
-    ) {
-      if (isSearching) {
-        QuranySearchBar(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
-          searchQuery = searchText,
-          onTextChange = onSearchTextChange,
-          placeHolder = stringResource(id = R.string.reciter_suras_search_hint_label)
-        )
-      }
-      if (surasList.isNotEmpty()) {
-        LazyColumn(
-          modifier = Modifier.fillMaxHeight(),
-          state = lazyListState,
-          contentPadding = PaddingValues(top = 10.dp, bottom = 80.dp)
-        ) {
-          items(count = surasList.size, key = { surasList[it].id }) { index ->
-            val item = surasList[index]
-            SuraItem(
-              sura = item,
-              onPlayClicked = { onPlayClicked(item) },
-              onDownloadClicked = { onDownloadClicked(item) })
-          }
-        }
-      } else {
-        if (isSearching) {
-          Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-              modifier = Modifier
-                .align(Alignment.Center)
-                .padding(start = 18.dp, end = 18.dp),
-              text = stringResource(id = R.string.no_suras_match_search_query_message),
-              textAlign = TextAlign.Center
-            )
-          }
-        }
-      }
-    }
-  }
-}
-
 @Preview
 @Composable
 fun SurasListPreview() {
   QuranyTheme {
-    SurasScreenContent(
-      reciterName = ReciterModel.mockList()[0].name
-    )
+    Scaffold { padding ->
+      LazyColumn(modifier = Modifier.padding(padding)) {
+        items(3) { idx ->
+          SuraItem(sura = SuraModel().apply {
+            id = idx + 1
+            name = "الفاتحة"
+            rewaya = ReciterModel.mockList()[0].rewaya
+          })
+        }
+      }
+    }
   }
 }

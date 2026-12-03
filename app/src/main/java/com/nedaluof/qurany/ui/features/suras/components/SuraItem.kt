@@ -1,17 +1,21 @@
 package com.nedaluof.qurany.ui.features.suras.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -21,19 +25,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nedaluof.data.model.SuraModel
 import com.nedaluof.qurany.R
-import com.nedaluof.qurany.ui.theme.AppGreen
 import com.nedaluof.qurany.ui.theme.QuranyTheme
 
-/**
- * Created By NedaluOf - 6/4/2024.
- */
 @Composable
 fun SuraItem(
   sura: SuraModel,
@@ -42,80 +44,79 @@ fun SuraItem(
 ) {
   Card(
     onClick = onPlayClicked,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background),
-    shape = RoundedCornerShape(8.dp),
-    border = BorderStroke(1.dp, AppGreen),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    shape = RoundedCornerShape(16.dp),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
     modifier = Modifier
-      .padding(horizontal = 8.dp)
-      .height(90.dp)
-      .padding(bottom = 8.dp)
+      .fillMaxWidth()
+      .padding(horizontal = 12.dp, vertical = 5.dp)
   ) {
-    Row(Modifier.fillMaxWidth()) {
-      Image(
-        painter = painterResource(id = R.drawable.ic_opened_quran),
-        contentDescription = "opened quran",
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Box(
         modifier = Modifier
-          .width(70.dp)
-          .padding(start = 8.dp, end = 8.dp)
-          .align(Alignment.CenterVertically)
-      )
-      Spacer(
-        modifier = Modifier
-          .padding(horizontal = 4.dp)
-          .width(2.dp)
-      )
-      Column(
-        Modifier
-          .weight(1f)
-          .align(Alignment.CenterVertically)
+          .size(44.dp)
+          .clip(CircleShape)
+          .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center
       ) {
         Text(
-          text = sura.name,
-          maxLines = 1,
-          style = MaterialTheme.typography.titleMedium,
-          color = AppGreen
-        )
-
-        Text(
-          text = "${stringResource(id = R.string.rewaya_label)} ${sura.rewaya}",
-          style = MaterialTheme.typography.bodySmall,
-          color = AppGreen
-        )
-
-        Text(
-          text = stringResource(id = R.string.sura_number_label, sura.id),
-          style = MaterialTheme.typography.bodySmall,
-          color = AppGreen
+          text = "${sura.id}",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary
         )
       }
 
-      Column(
-        Modifier
-          .background(MaterialTheme.colorScheme.primary)
-          .fillMaxHeight()
-      ) {
-        IconButton(
-          modifier = Modifier
-            .weight(1f)
-            .padding(6.dp), onClick = onPlayClicked
-        ) {
-          Icon(
-            painter = painterResource(id = R.drawable.ic_play),
-            contentDescription = "run sura in media player",
-            tint = Color.White
-          )
-        }
+      Spacer(modifier = Modifier.width(12.dp))
 
-        IconButton(
-          modifier = Modifier
-            .padding(6.dp)
-            .weight(1f),
-          onClick = onDownloadClicked,
-        ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = sura.name.trim(),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text = "${stringResource(id = R.string.rewaya_label)} ${sura.rewaya}",
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
+
+      IconButton(onClick = onDownloadClicked) {
+        Icon(
+          imageVector = Icons.Rounded.Download,
+          contentDescription = "download sura",
+          tint = MaterialTheme.colorScheme.secondary
+        )
+      }
+
+      Spacer(modifier = Modifier.width(4.dp))
+
+      Box(
+        modifier = Modifier
+          .size(38.dp)
+          .clip(CircleShape)
+          .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center
+      ) {
+        IconButton(onClick = onPlayClicked) {
           Icon(
-            painter = painterResource(id = R.drawable.ic_download),
-            contentDescription = "download sura to your local storage",
-            tint = Color.White
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = stringResource(id = R.string.controller_play),
+            tint = Color.White,
+            modifier = Modifier.size(22.dp)
           )
         }
       }
@@ -125,14 +126,12 @@ fun SuraItem(
 
 @Preview
 @Composable
-fun SuraItemPreview(modifier: Modifier = Modifier) {
+fun SuraItemPreview() {
   QuranyTheme {
     SuraItem(sura = SuraModel().apply {
       id = 1
-      name = "Al Fatiha"
-      rewaya = "Hafs An Assem"
-      reciterName = "Maher Al Mueqle"
-      playerTitle = "Al Fatiha | Maher Al Mueqle"
+      name = "الفاتحة"
+      rewaya = "حفص عن عاصم"
     })
   }
 }

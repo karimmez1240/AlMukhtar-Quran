@@ -69,8 +69,6 @@ import java.util.Locale
 fun HomeScreen(
   modifier: Modifier = Modifier,
   viewModel: HomeViewModel = hiltViewModel(),
-  showDedicationDialog: Boolean = false,
-  onDismissDedicationDialog: () -> Unit = {},
   onContinueListening: (reciterId: Int) -> Unit = {},
   onReciterClicked: (reciterId: Int) -> Unit = {}
 ) {
@@ -78,6 +76,7 @@ fun HomeScreen(
   val isCurrentLanguageEnglish by viewModel.isCurrentLanguageEnglish.collectAsStateWithLifecycle()
   val isNightModeEnabled by viewModel.isNightModeEnabled.collectAsStateWithLifecycle()
   val lastPlaybackState by viewModel.lastPlaybackState.collectAsStateWithLifecycle()
+  val showDedicationDialog by viewModel.showDedicationDialog.collectAsStateWithLifecycle()
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
@@ -114,7 +113,7 @@ fun HomeScreen(
 
     if (showDedicationDialog) {
       AlertDialog(
-        onDismissRequest = onDismissDedicationDialog,
+        onDismissRequest = viewModel::dismissDedicationDialog,
         icon = {
           Icon(
             painter = painterResource(id = R.drawable.ic_opened_quran),
@@ -145,7 +144,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center
           ) {
-            Button(onClick = onDismissDedicationDialog) {
+            Button(onClick = viewModel::dismissDedicationDialog) {
               Text(text = stringResource(id = R.string.dedication_confirm_button))
             }
           }

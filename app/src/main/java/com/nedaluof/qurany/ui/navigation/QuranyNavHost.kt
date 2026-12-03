@@ -29,9 +29,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun QuranyNavHost(
-  modifier: Modifier = Modifier,
-  showDedicationDialog: Boolean = false,
-  onDismissDedicationDialog: () -> Unit = {}
+  modifier: Modifier = Modifier
 ) {
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -50,8 +48,6 @@ fun QuranyNavHost(
     }
     composable(QuranyScreens.HOME.route) {
       HomeScreen(
-        showDedicationDialog = showDedicationDialog,
-        onDismissDedicationDialog = onDismissDedicationDialog,
         onContinueListening = { reciterId ->
           navController.navigate("${QuranyScreens.SURAS.route}/$reciterId?auto_resume=true")
         },

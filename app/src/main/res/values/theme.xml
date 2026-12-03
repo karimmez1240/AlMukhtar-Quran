@@ -8,14 +8,14 @@
     </style>
 
     <style name="Theme.Qurany.Light.Splash" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowSplashScreenBackground" tools:ignore="NewApi">#1B948E</item>
-        <item name="android:windowSplashScreenIconBackgroundColor" tools:ignore="NewApi">#1B948E
+        <item name="android:windowSplashScreenBackground" tools:ignore="NewApi">#0E5A47</item>
+        <item name="android:windowSplashScreenIconBackgroundColor" tools:ignore="NewApi">#0E5A47
         </item>
     </style>
 
     <style name="Theme.Qurany.Dark.Splash" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowSplashScreenBackground" tools:ignore="NewApi">#313131</item>
-        <item name="android:windowSplashScreenIconBackgroundColor" tools:ignore="NewApi">#313131
+        <item name="android:windowSplashScreenBackground" tools:ignore="NewApi">#101916</item>
+        <item name="android:windowSplashScreenIconBackgroundColor" tools:ignore="NewApi">#101916
         </item>
     </style>
 </resources>

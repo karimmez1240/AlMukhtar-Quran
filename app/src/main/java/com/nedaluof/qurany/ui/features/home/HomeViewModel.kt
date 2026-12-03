@@ -10,9 +10,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/**
- * Created By NedaluOf - 08/06/2025.
- */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
   private val appRepository: AppRepository
@@ -24,7 +21,7 @@ class HomeViewModel @Inject constructor(
   val isNightModeEnabled = appRepository.isNightModeEnabled()
     .stateIn(
       scope = viewModelScope,
-      initialValue = false,
+      initialValue = appRepository.isNightModeEnabledBlocking(),
       started = SharingStarted.WhileSubscribed(5000)
     )
 
@@ -34,6 +31,13 @@ class HomeViewModel @Inject constructor(
       initialValue = appRepository.getLastPlaybackState(),
       started = SharingStarted.WhileSubscribed(5000)
     )
+
+  private val _showDedicationDialog = MutableStateFlow(true)
+  val showDedicationDialog = _showDedicationDialog.asStateFlow()
+
+  fun dismissDedicationDialog() {
+    _showDedicationDialog.value = false
+  }
 
   fun changeDayNightMode() {
     appRepository.flipNightMode()

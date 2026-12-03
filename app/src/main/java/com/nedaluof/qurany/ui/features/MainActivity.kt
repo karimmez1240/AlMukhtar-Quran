@@ -40,12 +40,8 @@ class MainActivity : AppCompatActivity() {
         LocalLifecycleOwner provides LocalLifecycleOwner.current,
       ) {
         val isNightMode by viewModel.isNightModeEnabledFlow.collectAsStateWithLifecycle()
-        val showDedicationDialog by viewModel.showDedicationDialog.collectAsStateWithLifecycle()
         QuranyTheme(isNightMode) {
-          QuranyNavHost(
-            showDedicationDialog = showDedicationDialog,
-            onDismissDedicationDialog = viewModel::dismissDedicationDialog
-          )
+          QuranyNavHost()
         }
       }
     }
