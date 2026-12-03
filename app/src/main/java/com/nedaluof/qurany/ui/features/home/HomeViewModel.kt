@@ -64,6 +64,26 @@ class HomeViewModel @Inject constructor(
     appRepository.resetHasanaatCounter()
   }
 
+  fun addTestLetters(letters: Long) {
+    appRepository.addLettersListened(letters)
+  }
+
+  fun resetAllCounters() {
+    appRepository.resetHasanaatCounter()
+    appRepository.resetTasbih()
+  }
+
+  fun checkUpdatesManually(onNoUpdate: () -> Unit) {
+    viewModelScope.launch {
+      val update = appUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+      if (update != null) {
+        _availableUpdate.value = update
+      } else {
+        onNoUpdate()
+      }
+    }
+  }
+
   fun dismissUpdateDialog() {
     _availableUpdate.value = null
   }

@@ -80,4 +80,16 @@
     <string name="tasbih_tap_button">سبّح</string>
     <string name="tasbih_reset">تصفير</string>
     <string name="tasbih_total_label">إجمالي التسبيحات: %1$s</string>
+
+    <!-- About & Developer Mode -->
+    <string name="about_app_title">عن التطبيق</string>
+    <string name="about_developer_name">المطور: عادل .م</string>
+    <string name="about_dedication_short">صدقة جارية على روح المرحوم مختار</string>
+    <string name="dev_mode_unlocked_toast">تم تفعيل وضع المطوّر</string>
+    <string name="dev_mode_title">أدوات المطوّر المخفية</string>
+    <string name="dev_add_letters">إضافة 1,000 حرف (10,000 حسنة)</string>
+    <string name="dev_unlock_all_rewards">فتح جميع المكافآت (5,400 حرف)</string>
+    <string name="dev_reset_all">تصفير العدادات</string>
+    <string name="dev_check_updates">فحص التحديثات الآن</string>
+    <string name="dev_no_updates">أنت تستخدم أحدث إصدار</string>
 </resources>

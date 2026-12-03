@@ -84,4 +84,16 @@
     <string name="tasbih_tap_button">Tasbih</string>
     <string name="tasbih_reset">Reset</string>
     <string name="tasbih_total_label">Total Tasbih: %1$s</string>
+
+    <!-- About & Developer Mode -->
+    <string name="about_app_title">About App</string>
+    <string name="about_developer_name">Developer: Adel .M</string>
+    <string name="about_dedication_short">Sadaqah Jariyah for the late Mokhtar</string>
+    <string name="dev_mode_unlocked_toast">Developer mode unlocked</string>
+    <string name="dev_mode_title">Developer Tools</string>
+    <string name="dev_add_letters">+1,000 Letters (10,000 Hasanaat)</string>
+    <string name="dev_unlock_all_rewards">Unlock All Rewards (5,400 Letters)</string>
+    <string name="dev_reset_all">Reset Counters</string>
+    <string name="dev_check_updates">Check for Updates Now</string>
+    <string name="dev_no_updates">You are on the latest version</string>
 </resources>

@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.DeveloperMode
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -42,6 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +73,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.nedaluof.data.model.LastPlaybackState
+import com.nedaluof.qurany.BuildConfig
 import com.nedaluof.qurany.R
+import com.nedaluof.qurany.util.appVersionName
+import com.nedaluof.qurany.util.toast
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavHost
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavScreens
@@ -91,7 +102,10 @@ fun HomeScreen(
   val showDedicationDialog by viewModel.showDedicationDialog.collectAsStateWithLifecycle()
   val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
   val totalLetters by viewModel.totalLettersListened.collectAsStateWithLifecycle()
-  var showResetHasanaatDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+  var showResetHasanaatDialog by remember { mutableStateOf(false) }
+  var showAboutDialog by remember { mutableStateOf(false) }
+  var showDeveloperDialog by remember { mutableStateOf(false) }
+  var aboutTapCount by remember { mutableIntStateOf(0) }
   val homeContext = LocalContext.current
 
   Scaffold(
@@ -102,6 +116,7 @@ fun HomeScreen(
         isCurrentLanguageEnglish = isCurrentLanguageEnglish,
         onChangeDayNightMode = viewModel::changeDayNightMode,
         onChangeAppLanguage = viewModel::changeAppLanguage,
+        onAboutClick = { aboutTapCount = 0; showAboutDialog = true },
         onExitApp = onExitApp
       )
     },
@@ -241,6 +256,152 @@ fun HomeScreen(
         },
         dismissButton = {
           TextButton(onClick = { showResetHasanaatDialog = false }) {
+            Text(text = stringResource(id = R.string.cancel_label))
+          }
+        }
+      )
+    }
+    if (showAboutDialog) {
+      val versionLabel = stringResource(R.string.app_version, homeContext.appVersionName())
+      AlertDialog(
+        onDismissRequest = { showAboutDialog = false },
+        icon = {
+          Icon(
+            imageVector = Icons.Rounded.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(34.dp)
+          )
+        },
+        title = {
+          Text(
+            text = stringResource(id = R.string.about_app_title),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+          )
+        },
+        text = {
+          Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+          ) {
+            Text(
+              text = stringResource(id = R.string.app_name),
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+              text = stringResource(id = R.string.about_developer_name),
+              style = MaterialTheme.typography.bodyLarge,
+              fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = stringResource(id = R.string.about_dedication_short),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+              text = versionLabel,
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.secondary,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                  aboutTapCount++
+                  if (aboutTapCount >= 10) {
+                    aboutTapCount = 0
+                    showAboutDialog = false
+                    showDeveloperDialog = true
+                    homeContext.toast(R.string.dev_mode_unlocked_toast)
+                  }
+                }
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+          }
+        },
+        confirmButton = {
+          TextButton(onClick = { showAboutDialog = false }) {
+            Text(text = stringResource(id = R.string.dedication_confirm_button))
+          }
+        }
+      )
+    }
+    if (showDeveloperDialog) {
+      AlertDialog(
+        onDismissRequest = { showDeveloperDialog = false },
+        icon = {
+          Icon(
+            imageVector = Icons.Rounded.DeveloperMode,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.size(34.dp)
+          )
+        },
+        title = {
+          Text(
+            text = stringResource(id = R.string.dev_mode_title),
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+          )
+        },
+        text = {
+          Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+          ) {
+            Text(
+              text = "${BuildConfig.APPLICATION_ID} • v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+              onClick = { viewModel.addTestLetters(1000L) },
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(text = stringResource(id = R.string.dev_add_letters))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+              onClick = { viewModel.addTestLetters(5400L) },
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(text = stringResource(id = R.string.dev_unlock_all_rewards))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Button(
+              onClick = {
+                showDeveloperDialog = false
+                viewModel.checkUpdatesManually {
+                  homeContext.toast(R.string.dev_no_updates)
+                }
+              },
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(text = stringResource(id = R.string.dev_check_updates))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            TextButton(
+              onClick = { viewModel.resetAllCounters() },
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(
+                text = stringResource(id = R.string.dev_reset_all),
+                color = MaterialTheme.colorScheme.error
+              )
+            }
+          }
+        },
+        confirmButton = {
+          TextButton(onClick = { showDeveloperDialog = false }) {
             Text(text = stringResource(id = R.string.cancel_label))
           }
         }
@@ -433,6 +594,7 @@ fun QuranyTobBar(
   isNightModeEnabled: Boolean = false,
   onChangeDayNightMode: () -> Unit = {},
   onChangeAppLanguage: () -> Unit = {},
+  onAboutClick: () -> Unit = {},
   onExitApp: () -> Unit = {},
 ) {
   val context = LocalContext.current
@@ -477,6 +639,16 @@ fun QuranyTobBar(
         )
       }
       Spacer(modifier = Modifier.weight(1f))
+      IconButton(
+        modifier = Modifier.tvFocusHighlight(CircleShape),
+        onClick = onAboutClick,
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Info,
+          contentDescription = stringResource(id = R.string.about_app_title),
+          tint = Color.White
+        )
+      }
       IconButton(
         modifier = Modifier.tvFocusHighlight(CircleShape),
         onClick = onExitApp,
