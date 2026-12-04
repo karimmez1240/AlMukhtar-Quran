@@ -10,7 +10,18 @@ import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.NIGH
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.TASBIH_COUNT_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.TOTAL_LETTERS_LISTENED_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesManager
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.ADHAN_ENABLED_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.ADHAN_VOICE_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.MUSHAF_LAST_SURA_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.PRAYER_CITY_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.PRAYER_LAT_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.PRAYER_LNG_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.PRAYER_METHOD_KEY
+import com.nedaluof.data.model.AdhanVoice
+import com.nedaluof.data.model.CalculationMethod
+import com.nedaluof.data.model.DefaultCities
 import com.nedaluof.data.model.LastPlaybackState
+import com.nedaluof.data.model.PrayerSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +46,9 @@ class AppRepositoryImpl @Inject constructor(
     preferencesManager.getFromPreferences(TASBIH_COUNT_KEY, 0L) ?: 0L
   )
   override val tasbihCountFlow: Flow<Long> = _tasbihCountFlow.asStateFlow()
+
+  private val _prayerSettingsFlow = MutableStateFlow(loadPrayerSettings())
+  override val prayerSettingsFlow: Flow<PrayerSettings> = _prayerSettingsFlow.asStateFlow()
 
   override fun isNightModeEnabled(): Flow<Boolean> {
     isNightModeEnabledFlow.value =
@@ -93,6 +107,37 @@ class AppRepositoryImpl @Inject constructor(
   override fun resetTasbih() {
     preferencesManager.addToPreferences(TASBIH_COUNT_KEY, 0L)
     _tasbihCountFlow.value = 0L
+  }
+
+  override fun updatePrayerSettings(settings: PrayerSettings) {
+    preferencesManager.addToPreferences(PRAYER_CITY_KEY, settings.cityName)
+    preferencesManager.addToPreferences(PRAYER_LAT_KEY, settings.latitude.toString())
+    preferencesManager.addToPreferences(PRAYER_LNG_KEY, settings.longitude.toString())
+    preferencesManager.addToPreferences(PRAYER_METHOD_KEY, settings.method.name)
+    preferencesManager.addToPreferences(ADHAN_VOICE_KEY, settings.adhanVoice.name)
+    preferencesManager.addToPreferences(ADHAN_ENABLED_KEY, settings.adhanNotificationsEnabled)
+    _prayerSettingsFlow.value = settings
+  }
+
+  override fun getLastMushafSuraId(): Int {
+    return preferencesManager.getFromPreferences(MUSHAF_LAST_SURA_KEY, 1) ?: 1
+  }
+
+  override fun saveLastMushafSuraId(suraId: Int) {
+    preferencesManager.addToPreferences(MUSHAF_LAST_SURA_KEY, suraId)
+  }
+
+  private fun loadPrayerSettings(): PrayerSettings {
+    val def = DefaultCities.list.first()
+    val city = preferencesManager.getFromPreferences(PRAYER_CITY_KEY, def.nameAr) ?: def.nameAr
+    val lat = preferencesManager.getFromPreferences(PRAYER_LAT_KEY, def.latitude.toString())?.toDoubleOrNull() ?: def.latitude
+    val lng = preferencesManager.getFromPreferences(PRAYER_LNG_KEY, def.longitude.toString())?.toDoubleOrNull() ?: def.longitude
+    val methodName = preferencesManager.getFromPreferences(PRAYER_METHOD_KEY, CalculationMethod.ALGERIA.name) ?: CalculationMethod.ALGERIA.name
+    val voiceName = preferencesManager.getFromPreferences(ADHAN_VOICE_KEY, AdhanVoice.MAKKAH.name) ?: AdhanVoice.MAKKAH.name
+    val enabled = preferencesManager.getFromPreferences(ADHAN_ENABLED_KEY, true) ?: true
+    val method = runCatching { CalculationMethod.valueOf(methodName) }.getOrDefault(CalculationMethod.ALGERIA)
+    val voice = runCatching { AdhanVoice.valueOf(voiceName) }.getOrDefault(AdhanVoice.MAKKAH)
+    return PrayerSettings(city, lat, lng, method, voice, enabled)
   }
 
   private fun loadLastPlaybackFromPrefs(): LastPlaybackState? {

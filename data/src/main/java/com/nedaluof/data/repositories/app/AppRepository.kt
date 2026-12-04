@@ -1,6 +1,7 @@
 package com.nedaluof.data.repositories.app
 
 import com.nedaluof.data.model.LastPlaybackState
+import com.nedaluof.data.model.PrayerSettings
 import kotlinx.coroutines.flow.Flow
 
 interface AppRepository {
@@ -18,4 +19,8 @@ interface AppRepository {
   val tasbihCountFlow: Flow<Long>
   fun incrementTasbih()
   fun resetTasbih()
+  val prayerSettingsFlow: Flow<PrayerSettings>
+  fun updatePrayerSettings(settings: PrayerSettings)
+  fun getLastMushafSuraId(): Int
+  fun saveLastMushafSuraId(suraId: Int)
 }

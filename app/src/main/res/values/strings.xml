@@ -96,4 +96,8 @@
     <string name="dev_reset_all">Reset Counters</string>
     <string name="dev_check_updates">Check for Updates Now</string>
     <string name="dev_no_updates">You are on the latest version</string>
+
+    <!-- Mushaf & Tools -->
+    <string name="mushaf_nav_label">Mushaf</string>
+    <string name="more_nav_label">More</string>
 </resources>

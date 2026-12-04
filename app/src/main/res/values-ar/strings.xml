@@ -92,4 +92,8 @@
     <string name="dev_reset_all">تصفير العدادات</string>
     <string name="dev_check_updates">فحص التحديثات الآن</string>
     <string name="dev_no_updates">أنت تستخدم أحدث إصدار</string>
+
+    <!-- Mushaf & Tools -->
+    <string name="mushaf_nav_label">المصحف</string>
+    <string name="more_nav_label">المزيد</string>
 </resources>

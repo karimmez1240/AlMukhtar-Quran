@@ -78,6 +78,7 @@ import com.nedaluof.qurany.R
 import com.nedaluof.qurany.util.appVersionName
 import com.nedaluof.qurany.util.toast
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
+import com.nedaluof.qurany.ui.features.more.MoreSection
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavHost
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavScreens
 import com.nedaluof.qurany.ui.theme.QuranyTheme
@@ -106,6 +107,7 @@ fun HomeScreen(
   var showAboutDialog by remember { mutableStateOf(false) }
   var showDeveloperDialog by remember { mutableStateOf(false) }
   var aboutTapCount by remember { mutableIntStateOf(0) }
+  var targetMoreSection by remember { mutableStateOf<MoreSection?>(null) }
   val homeContext = LocalContext.current
 
   Scaffold(
@@ -132,7 +134,8 @@ fun HomeScreen(
       HasanaatCounterCard(
         totalLetters = totalLetters,
         onCardClick = {
-          navController.navigate(HomeBottomNavScreens.Rewards.route) {
+          targetMoreSection = MoreSection.REWARDS
+          navController.navigate(HomeBottomNavScreens.More.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
             restoreState = true
@@ -149,7 +152,8 @@ fun HomeScreen(
       Box(modifier = Modifier.weight(1f)) {
         HomeBottomNavHost(
           navController = navController,
-          onReciterClicked = onReciterClicked
+          onReciterClicked = onReciterClicked,
+          openMoreSection = targetMoreSection
         )
       }
     }
@@ -684,7 +688,8 @@ private fun BottomNavigationBar(
     listOf(
       HomeBottomNavScreens.Reciters,
       HomeBottomNavScreens.MyReciters,
-      HomeBottomNavScreens.Rewards
+      HomeBottomNavScreens.Mushaf,
+      HomeBottomNavScreens.More
     ).forEach { navigationItem ->
       NavigationBarItem(
         selected = currentDestination == navigationItem.route, label = {

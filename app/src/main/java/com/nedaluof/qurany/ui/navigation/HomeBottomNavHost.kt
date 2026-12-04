@@ -7,16 +7,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.nedaluof.qurany.R
+import com.nedaluof.qurany.ui.features.more.MoreHubScreen
+import com.nedaluof.qurany.ui.features.more.MoreSection
+import com.nedaluof.qurany.ui.features.mushaf.MushafScreen
 import com.nedaluof.qurany.ui.features.reciters.RecitersScreen
-import com.nedaluof.qurany.ui.features.rewards.RewardsScreen
 
-/**
- * Created By NedaluOf - 6/16/2024.
- */
 @Composable
 fun HomeBottomNavHost(
   navController: NavHostController,
-  onReciterClicked: (reciterId: Int) -> Unit
+  onReciterClicked: (reciterId: Int) -> Unit,
+  openMoreSection: MoreSection? = null
 ) {
   NavHost(
     navController = navController,
@@ -28,8 +28,11 @@ fun HomeBottomNavHost(
     composable(HomeBottomNavScreens.MyReciters.route) {
       RecitersScreen(isForFavorites = true, onReciterClicked = onReciterClicked)
     }
-    composable(HomeBottomNavScreens.Rewards.route) {
-      RewardsScreen()
+    composable(HomeBottomNavScreens.Mushaf.route) {
+      MushafScreen()
+    }
+    composable(HomeBottomNavScreens.More.route) {
+      MoreHubScreen(initialSection = openMoreSection)
     }
   }
 }
@@ -39,18 +42,19 @@ sealed class HomeBottomNavScreens(
   @StringRes val resourceId: Int,
   @DrawableRes val icon: Int
 ) {
-  data object Reciters :
-    HomeBottomNavScreens(
-      "reciters_screen",
-      R.string.reciters_nav_label,
-      R.drawable.ic_home_navigation
-    )
+  data object Reciters : HomeBottomNavScreens(
+    "reciters_screen", R.string.reciters_nav_label, R.drawable.ic_home_navigation
+  )
 
   data object MyReciters : HomeBottomNavScreens(
     "favorites_screen", R.string.favorites_nav_label, R.drawable.ic_favorite_navigation
   )
 
-  data object Rewards : HomeBottomNavScreens(
-    "rewards_screen", R.string.rewards_nav_label, R.drawable.ic_opened_quran
+  data object Mushaf : HomeBottomNavScreens(
+    "mushaf_screen", R.string.mushaf_nav_label, R.drawable.ic_opened_quran
+  )
+
+  data object More : HomeBottomNavScreens(
+    "more_screen", R.string.more_nav_label, R.drawable.ic_qurany
   )
 }
