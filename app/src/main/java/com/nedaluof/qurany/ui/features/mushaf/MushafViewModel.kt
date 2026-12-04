@@ -73,7 +73,7 @@ class MushafViewModel @Inject constructor(
       val cacheDir = File(context.filesDir, "mushaf").apply { mkdirs() }
       val cacheFile = File(cacheDir, "surah_$suraId.json")
       val jsonBody = if (cacheFile.exists() && cacheFile.length() > 50) {
-        cacheFile.readText(encoding = Charsets.UTF_8)
+        cacheFile.readText(charset = Charsets.UTF_8)
       } else {
         val url = URL("https://api.alquran.cloud/v1/surah/$suraId/quran-uthmani")
         val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -87,7 +87,7 @@ class MushafViewModel @Inject constructor(
         }
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         conn.disconnect()
-        cacheFile.writeText(body, encoding = Charsets.UTF_8)
+        cacheFile.writeText(body, charset = Charsets.UTF_8)
         body
       }
 

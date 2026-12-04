@@ -428,8 +428,7 @@ private fun OfflineDownloadsView(
   if (files.isEmpty()) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       Text(
-        text = "لا توجد سور محمّلة حالياً.
-يمكنك تحميل أي سورة من صفحة القارئ للاستماع دون إنترنت.",
+        text = "لا توجد سور محمّلة حالياً.\nيمكنك تحميل أي سورة من صفحة القارئ للاستماع دون إنترنت.",
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
