@@ -1,6 +1,11 @@
 package com.nedaluof.qurany.ui.features.suras
 
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -74,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +89,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.nedaluof.data.model.ReciterModel
 import com.nedaluof.data.model.SuraModel
+import com.nedaluof.data.repositories.quran.SyncedAyah
 import com.nedaluof.data.util.QuranLetterCounts
 import com.nedaluof.qurany.R
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
@@ -114,6 +121,12 @@ fun SurasScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val sleepTimerSeconds by viewModel.sleepTimerRemainingSeconds.collectAsStateWithLifecycle()
   val totalLetters by viewModel.totalLettersListened.collectAsStateWithLifecycle()
+  val syncedAyahs by viewModel.syncedAyahs.collectAsStateWithLifecycle()
+  val config = LocalConfiguration.current
+  val isTvOrWide = remember(config.screenWidthDp) {
+    val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+    uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION || config.screenWidthDp >= 720
+  }
   var pendingLetters by remember { mutableDoubleStateOf(0.0) }
   val mediaController by rememberManagedMediaController()
 
@@ -260,6 +273,7 @@ fun SurasScreen(
     controller.prepare()
     controller.play()
 
+    viewModel.loadSyncedVerses(sura)
     viewModel.savePlaybackProgress(sura, startPosition)
     delay(150L)
     runCatching { playPauseFocusRequester.requestFocus() }
@@ -364,52 +378,108 @@ fun SurasScreen(
       }
     }
   ) { paddingValues ->
-    Column(
-      Modifier
-        .padding(paddingValues)
-        .fillMaxSize()
-    ) {
-      if (uiState.isSearching) {
-        QuranySearchBar(
+    if (isTvOrWide) {
+      Row(
+        modifier = Modifier
+          .padding(paddingValues)
+          .fillMaxSize()
+      ) {
+        Column(
           modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
-          searchQuery = uiState.searchQuery,
-          onTextChange = viewModel::onSearchTextChange,
-          placeHolder = stringResource(id = R.string.reciter_suras_search_hint_label)
-        )
-      }
-      if (uiState.suras.isNotEmpty()) {
-        LazyColumn(
-          modifier = Modifier.fillMaxSize(),
-          state = lazyListState,
-          contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
+            .weight(0.40f)
+            .fillMaxSize()
         ) {
-          items(count = uiState.suras.size, key = { uiState.suras[it].id }) { index ->
-            val item = uiState.suras[index]
-            SuraItem(
-              sura = item,
-              onPlayClicked = {
-                pendingSeekPositionMs = 0L
-                viewModel.currentPlayingSura.value = item
-              },
-              onDownloadClicked = {
-                with(context) {
-                  startService(QuranyDownloadService.getIntent(this, item))
-                }
-              }
+          if (uiState.isSearching) {
+            QuranySearchBar(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+              searchQuery = uiState.searchQuery,
+              onTextChange = viewModel::onSearchTextChange,
+              placeHolder = stringResource(id = R.string.reciter_suras_search_hint_label)
             )
           }
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = lazyListState,
+            contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
+          ) {
+            items(count = uiState.suras.size, key = { uiState.suras[it].id }) { index ->
+              val item = uiState.suras[index]
+              SuraItem(
+                sura = item,
+                onPlayClicked = {
+                  pendingSeekPositionMs = 0L
+                  viewModel.currentPlayingSura.value = item
+                },
+                onDownloadClicked = {
+                  with(context) {
+                    startService(QuranyDownloadService.getIntent(this, item))
+                  }
+                }
+              )
+            }
+          }
         }
-      } else if (uiState.isSearching) {
-        Box(modifier = Modifier.fillMaxSize()) {
-          Text(
+        TvSyncedVersesPane(
+          modifier = Modifier
+            .weight(0.60f)
+            .fillMaxSize(),
+          suraName = suraToPlay?.name,
+          reciterName = suraToPlay?.reciterName ?: uiState.reciterName,
+          ayahs = syncedAyahs,
+          currentPositionMs = currentPositionMs,
+          totalDurationMs = totalDurationMs
+        )
+      }
+    } else {
+      Column(
+        Modifier
+          .padding(paddingValues)
+          .fillMaxSize()
+      ) {
+        if (uiState.isSearching) {
+          QuranySearchBar(
             modifier = Modifier
-              .align(Alignment.Center)
-              .padding(horizontal = 18.dp),
-            text = stringResource(id = R.string.no_suras_match_search_query_message),
-            textAlign = TextAlign.Center
+              .fillMaxWidth()
+              .padding(8.dp),
+            searchQuery = uiState.searchQuery,
+            onTextChange = viewModel::onSearchTextChange,
+            placeHolder = stringResource(id = R.string.reciter_suras_search_hint_label)
           )
+        }
+        if (uiState.suras.isNotEmpty()) {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = lazyListState,
+            contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
+          ) {
+            items(count = uiState.suras.size, key = { uiState.suras[it].id }) { index ->
+              val item = uiState.suras[index]
+              SuraItem(
+                sura = item,
+                onPlayClicked = {
+                  pendingSeekPositionMs = 0L
+                  viewModel.currentPlayingSura.value = item
+                },
+                onDownloadClicked = {
+                  with(context) {
+                    startService(QuranyDownloadService.getIntent(this, item))
+                  }
+                }
+              )
+            }
+          }
+        } else if (uiState.isSearching) {
+          Box(modifier = Modifier.fillMaxSize()) {
+            Text(
+              modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 18.dp),
+              text = stringResource(id = R.string.no_suras_match_search_query_message),
+              textAlign = TextAlign.Center
+            )
+          }
         }
       }
     }
@@ -683,6 +753,104 @@ private fun formatDuration(ms: Long): String {
     String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
   } else {
     String.format(Locale.US, "%02d:%02d", minutes, seconds)
+  }
+}
+
+
+@Composable
+private fun TvSyncedVersesPane(
+  modifier: Modifier = Modifier,
+  suraName: String?,
+  reciterName: String,
+  ayahs: List<SyncedAyah>,
+  currentPositionMs: Long,
+  totalDurationMs: Long
+) {
+  val versesListState = rememberLazyListState()
+  val activeAyahIndex = remember(ayahs, currentPositionMs, totalDurationMs) {
+    if (ayahs.isEmpty()) -1
+    else {
+      val exactIdx = ayahs.indexOfFirst { ayah ->
+        ayah.startMs != null && ayah.endMs != null &&
+          currentPositionMs >= ayah.startMs!! && currentPositionMs <= ayah.endMs!!
+      }
+      if (exactIdx >= 0) exactIdx
+      else if (totalDurationMs > 0L) {
+        val ratio = (currentPositionMs.toDouble() / totalDurationMs.toDouble()).coerceIn(0.0, 0.999)
+        (ratio * ayahs.size).toInt().coerceIn(0, ayahs.lastIndex)
+      } else 0
+    }
+  }
+
+  LaunchedEffect(activeAyahIndex) {
+    if (activeAyahIndex in ayahs.indices) {
+      versesListState.animateScrollToItem(activeAyahIndex)
+    }
+  }
+
+  Surface(
+    modifier = modifier.padding(12.dp),
+    shape = RoundedCornerShape(20.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
+  ) {
+    if (suraName == null || ayahs.isEmpty()) {
+      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+          Text(
+            text = reciterName,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          Text(
+            text = if (suraName == null) "اختر سورة من القائمة لبدء التلاوة وعرض الآيات" else "جاري تحميل آيات سورة $suraName...",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+          )
+        }
+      }
+    } else {
+      Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text(
+          text = "سورة $suraName",
+          style = MaterialTheme.typography.headlineSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.secondary,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        LazyColumn(
+          state = versesListState,
+          modifier = Modifier.fillMaxSize(),
+          verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+          items(count = ayahs.size, key = { ayahs[it].numberInSurah }) { idx ->
+            val ayah = ayahs[idx]
+            val isActive = idx == activeAyahIndex
+            Surface(
+              shape = RoundedCornerShape(14.dp),
+              color = if (isActive) MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f) else Color.Transparent,
+              border = if (isActive) BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary) else null,
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Text(
+                text = "${ayah.text} ﴿${ayah.numberInSurah}﴾",
+                fontSize = 24.sp,
+                lineHeight = 40.sp,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Right,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+              )
+            }
+          }
+        }
+      }
+    }
   }
 }
 

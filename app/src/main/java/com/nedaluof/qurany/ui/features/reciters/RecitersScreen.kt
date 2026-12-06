@@ -133,7 +133,7 @@ fun RecitersScreenContent(
       )
     }) { paddingValues ->
     Column(Modifier.padding(paddingValues)) {
-      if (isSearching) {
+      if (!isForFavorites || isSearching) {
         QuranySearchBar(
           modifier = Modifier
             .fillMaxWidth()

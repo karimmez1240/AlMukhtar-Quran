@@ -8,6 +8,8 @@ import com.nedaluof.data.model.ReciterModel
 import com.nedaluof.data.model.SuraModel
 import com.nedaluof.data.repositories.app.AppRepository
 import com.nedaluof.data.repositories.reciters.RecitersRepository
+import com.nedaluof.data.repositories.quran.QuranSyncRepository
+import com.nedaluof.data.repositories.quran.SyncedAyah
 import com.nedaluof.data.repositories.suras.SurasRepository
 import com.nedaluof.qurany.service.SleepTimerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,7 +30,8 @@ class SurasViewModel @Inject constructor(
   private val surasRepository: SurasRepository,
   private val recitersRepository: RecitersRepository,
   private val appRepository: AppRepository,
-  private val sleepTimerManager: SleepTimerManager
+  private val sleepTimerManager: SleepTimerManager,
+  private val quranSyncRepository: QuranSyncRepository
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(SurasUiState())
@@ -39,6 +42,15 @@ class SurasViewModel @Inject constructor(
   val currentPlayingSura = mutableStateOf<SuraModel?>(null)
   val allSuras: List<SuraModel> get() = surasList
   val sleepTimerRemainingSeconds = sleepTimerManager.remainingSeconds
+
+  private val _syncedAyahs = MutableStateFlow<List<SyncedAyah>>(emptyList())
+  val syncedAyahs = _syncedAyahs.asStateFlow()
+
+  fun loadSyncedVerses(sura: SuraModel) {
+    viewModelScope.launch {
+      _syncedAyahs.value = quranSyncRepository.loadSyncedSurah(sura.id, sura.reciterName)
+    }
+  }
   val totalLettersListened = appRepository.totalLettersListenedFlow.stateIn(
     scope = viewModelScope,
     initialValue = 0L,

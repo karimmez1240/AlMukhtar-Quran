@@ -22,7 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -74,6 +78,7 @@ fun MushafScreen(
   val lastSuraId by viewModel.lastSuraId.collectAsStateWithLifecycle()
   var searchQuery by remember { mutableStateOf("") }
   var fontSizeSp by remember { mutableFloatStateOf(22f) }
+  var isRealMushafMode by remember { mutableStateOf(true) }
 
   if (readerState.suraId != null) {
     BackHandler { viewModel.closeSura() }
@@ -106,6 +111,16 @@ fun MushafScreen(
           modifier = Modifier.tvFocusHighlight(CircleShape)
         ) {
           Icon(imageVector = Icons.Rounded.Remove, contentDescription = "تصغير الخط")
+        }
+        IconButton(
+          onClick = { isRealMushafMode = !isRealMushafMode },
+          modifier = Modifier.tvFocusHighlight(CircleShape)
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.AutoStories,
+            contentDescription = "نمط المصحف",
+            tint = if (isRealMushafMode) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+          )
         }
         IconButton(
           onClick = { fontSizeSp = (fontSizeSp + 2f).coerceAtMost(36f) },
@@ -143,27 +158,73 @@ fun MushafScreen(
           }
         }
         else -> {
-          LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-          ) {
-            items(readerState.ayahs, key = { it.numberInSurah }) { ayah ->
+          if (isRealMushafMode) {
+            val combinedText = remember(readerState.ayahs) {
+              readerState.ayahs.joinToString(" ") { "${it.text} ﴿${it.numberInSurah}﴾" }
+            }
+            Column(
+              modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp)
+            ) {
               Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFBF5E6))
               ) {
-                Text(
-                  text = "${ayah.text} ﴿${ayah.numberInSurah}﴾",
-                  fontSize = fontSizeSp.sp,
-                  lineHeight = (fontSizeSp * 1.65f).sp,
-                  textAlign = TextAlign.Right,
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-                )
+                Column(modifier = Modifier.padding(18.dp)) {
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clip(RoundedCornerShape(12.dp))
+                      .background(MaterialTheme.colorScheme.primary)
+                      .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = "۞ سورة ${readerState.suraName} ۞",
+                      style = MaterialTheme.typography.titleLarge,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.secondary
+                    )
+                  }
+                  Spacer(modifier = Modifier.height(14.dp))
+                  Text(
+                    text = combinedText,
+                    fontSize = fontSizeSp.sp,
+                    lineHeight = (fontSizeSp * 1.85f).sp,
+                    color = Color(0xFF1A2421),
+                    textAlign = TextAlign.Justify,
+                    modifier = Modifier.fillMaxWidth()
+                  )
+                }
+              }
+            }
+          } else {
+            LazyColumn(
+              modifier = Modifier.fillMaxSize(),
+              contentPadding = PaddingValues(16.dp),
+              verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+              items(readerState.ayahs, key = { it.numberInSurah }) { ayah ->
+                Card(
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = RoundedCornerShape(14.dp),
+                  colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                ) {
+                  Text(
+                    text = "${ayah.text} ﴿${ayah.numberInSurah}﴾",
+                    fontSize = fontSizeSp.sp,
+                    lineHeight = (fontSizeSp * 1.65f).sp,
+                    textAlign = TextAlign.Right,
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .padding(14.dp)
+                  )
+                }
               }
             }
           }

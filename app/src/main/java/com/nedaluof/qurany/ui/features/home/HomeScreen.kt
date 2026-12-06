@@ -26,11 +26,33 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircleFilled
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeveloperMode
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -97,6 +119,8 @@ fun HomeScreen(
   onExitApp: () -> Unit = {}
 ) {
   val navController = rememberNavController()
+  val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+  val drawerScope = rememberCoroutineScope()
   val isCurrentLanguageEnglish by viewModel.isCurrentLanguageEnglish.collectAsStateWithLifecycle()
   val isNightModeEnabled by viewModel.isNightModeEnabled.collectAsStateWithLifecycle()
   val lastPlaybackState by viewModel.lastPlaybackState.collectAsStateWithLifecycle()
@@ -110,6 +134,96 @@ fun HomeScreen(
   var targetMoreSection by remember { mutableStateOf<MoreSection?>(null) }
   val homeContext = LocalContext.current
 
+  fun navigateToTab(route: String, moreSection: MoreSection? = null) {
+    targetMoreSection = moreSection
+    navController.navigate(route) {
+      popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+      launchSingleTop = true
+      restoreState = (moreSection == null)
+    }
+    drawerScope.launch { drawerState.close() }
+  }
+
+  ModalNavigationDrawer(
+    drawerState = drawerState,
+    drawerContent = {
+      ModalDrawerSheet(
+        modifier = Modifier.width(290.dp),
+        drawerContainerColor = MaterialTheme.colorScheme.surface
+      ) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+          horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+          Image(
+            painter = painterResource(id = R.drawable.ic_splash_logo),
+            contentDescription = null,
+            modifier = Modifier
+              .size(64.dp)
+              .clip(RoundedCornerShape(14.dp))
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          Text(
+            text = stringResource(id = R.string.app_name),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+          )
+          Text(
+            text = stringResource(id = R.string.about_dedication_short),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center
+          )
+        }
+        HorizontalDivider()
+        Column(
+          modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp, horizontal = 8.dp)
+        ) {
+          val drawerEntries = listOf(
+            Triple("القُراء", Icons.Rounded.Home) { navigateToTab(HomeBottomNavScreens.Reciters.route) },
+            Triple("المفضلة", Icons.Rounded.Favorite) { navigateToTab(HomeBottomNavScreens.MyReciters.route) },
+            Triple("المصحف الشريف", Icons.Rounded.MenuBook) { navigateToTab(HomeBottomNavScreens.Mushaf.route) },
+            Triple("مواقيت الصلاة والأذان", Icons.Rounded.AccessTime) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.PRAYER_TIMES) },
+            Triple("بوصلة القبلة", Icons.Rounded.Explore) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.QIBLA) },
+            Triple("أناشيد إسلامية", Icons.Rounded.MusicNote) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.ANASHEED) },
+            Triple("المكافآت الإيمانية", Icons.Rounded.AutoAwesome) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.REWARDS) },
+            Triple("التحميلات أوفلاين", Icons.Rounded.DownloadDone) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.DOWNLOADS) },
+            Triple("الإعدادات المتقدمة", Icons.Rounded.Settings) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.SETTINGS) }
+          )
+          drawerEntries.forEach { (label, icon, action) ->
+            NavigationDrawerItem(
+              label = { Text(text = label, fontWeight = FontWeight.SemiBold) },
+              icon = { Icon(imageVector = icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary) },
+              selected = false,
+              onClick = action,
+              modifier = Modifier
+                .padding(vertical = 2.dp)
+                .tvFocusHighlight(RoundedCornerShape(12.dp))
+            )
+          }
+          NavigationDrawerItem(
+            label = { Text(text = "مواقع المساجد", fontWeight = FontWeight.SemiBold) },
+            icon = { Icon(imageVector = Icons.Rounded.Place, contentDescription = "مواقع المساجد", tint = MaterialTheme.colorScheme.secondary) },
+            selected = false,
+            onClick = {
+              drawerScope.launch { drawerState.close() }
+              val geoUri = "geo:0,0?q=مسجد".toUri()
+              runCatching { homeContext.startActivity(Intent(Intent.ACTION_VIEW, geoUri)) }
+            },
+            modifier = Modifier
+              .padding(vertical = 2.dp)
+              .tvFocusHighlight(RoundedCornerShape(12.dp))
+          )
+        }
+      }
+    }
+  ) {
   Scaffold(
     modifier = modifier.fillMaxSize(),
     topBar = {
@@ -118,6 +232,7 @@ fun HomeScreen(
         isCurrentLanguageEnglish = isCurrentLanguageEnglish,
         onChangeDayNightMode = viewModel::changeDayNightMode,
         onChangeAppLanguage = viewModel::changeAppLanguage,
+        onMenuClick = { drawerScope.launch { drawerState.open() } },
         onAboutClick = { aboutTapCount = 0; showAboutDialog = true },
         onExitApp = onExitApp
       )
@@ -412,6 +527,7 @@ fun HomeScreen(
       )
     }
   }
+  }
 }
 
 @Composable
@@ -598,6 +714,7 @@ fun QuranyTobBar(
   isNightModeEnabled: Boolean = false,
   onChangeDayNightMode: () -> Unit = {},
   onChangeAppLanguage: () -> Unit = {},
+  onMenuClick: () -> Unit = {},
   onAboutClick: () -> Unit = {},
   onExitApp: () -> Unit = {},
 ) {
@@ -613,6 +730,16 @@ fun QuranyTobBar(
         .fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically
     ) {
+      IconButton(
+        modifier = Modifier.tvFocusHighlight(CircleShape),
+        onClick = onMenuClick
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Menu,
+          contentDescription = "القائمة",
+          tint = Color.White
+        )
+      }
       TextButton(
         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)),
         onClick = {
