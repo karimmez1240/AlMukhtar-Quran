@@ -1,5 +1,6 @@
 package com.nedaluof.data.repositories.nasheed
 
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesManager
 import com.nedaluof.data.model.NasheedTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +13,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class NasheedRepository @Inject constructor() {
+class NasheedRepository @Inject constructor(
+  private val preferencesManager: PreferencesManager
+) {
+
+  private val cachedFreeKeyPref = "NASHEED_FREE_READ_KEY"
 
   suspend fun fetchTracks(
     query: String = "",
@@ -21,39 +26,88 @@ class NasheedRepository @Inject constructor() {
     apiKey: String = ""
   ): Result<List<NasheedTrack>> = withContext(Dispatchers.IO) {
     runCatching {
-      val basePath = if (apiKey.isNotBlank()) {
-        "https://nasheed.lomeyo.com/api/v1/tracks"
-      } else {
-        "https://nasheed.lomeyo.com/api/public/tracks"
-      }
       val params = mutableListOf("limit=50")
       if (query.isNotBlank()) params.add("q=${URLEncoder.encode(query.trim(), "UTF-8")}")
       if (language.isNotBlank()) params.add("language=${URLEncoder.encode(language.trim(), "UTF-8")}")
       if (tag.isNotBlank()) params.add("tags=${URLEncoder.encode(tag.trim(), "UTF-8")}")
+      val queryStr = params.joinToString("&")
 
-      val url = URL("$basePath?${params.joinToString("&")}")
-      val conn = (url.openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        connectTimeout = 10000
-        readTimeout = 10000
-        setRequestProperty("Accept", "application/json")
-        if (apiKey.isNotBlank()) {
-          setRequestProperty("Authorization", "Bearer $apiKey")
+      var activeKey = apiKey.ifBlank {
+        preferencesManager.getFromPreferences(cachedFreeKeyPref, "") ?: ""
+      }
+
+      // 1) Try /api/v1/tracks first (with key if available)
+      var response = requestGet("https://nasheed.lomeyo.com/api/v1/tracks?$queryStr", activeKey)
+
+      // 2) If unauthorized (401/403) and we don't have a key yet, request a free read key via POST /api/v1/keys
+      if ((response.first == 401 || response.first == 403) && activeKey.isBlank()) {
+        val issuedKey = requestFreeReadKey()
+        if (!issuedKey.isNullOrBlank()) {
+          activeKey = issuedKey
+          preferencesManager.addToPreferences(cachedFreeKeyPref, issuedKey)
+          response = requestGet("https://nasheed.lomeyo.com/api/v1/tracks?$queryStr", activeKey)
         }
       }
-      if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-        val code = conn.responseCode
-        conn.disconnect()
-        error("HTTP $code")
+
+      // 3) Fallback to /api/public/tracks if v1 returned 404
+      if (response.first == 404) {
+        response = requestGet("https://nasheed.lomeyo.com/api/public/tracks?$queryStr", "")
       }
-      val body = conn.inputStream.bufferedReader().use { it.readText() }
-      conn.disconnect()
-      parseTracksResponse(body)
+
+      if (response.first != HttpURLConnection.HTTP_OK) {
+        error("HTTP ${response.first}")
+      }
+      parseTracksResponse(response.second)
     }
+  }
+
+  private fun requestGet(urlStr: String, bearerKey: String): Pair<Int, String> {
+    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+      requestMethod = "GET"
+      connectTimeout = 10000
+      readTimeout = 10000
+      setRequestProperty("Accept", "application/json")
+      if (bearerKey.isNotBlank()) {
+        setRequestProperty("Authorization", "Bearer $bearerKey")
+      }
+    }
+    val code = conn.responseCode
+    val body = runCatching {
+      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+      stream?.bufferedReader()?.use { it.readText() } ?: ""
+    }.getOrDefault("")
+    conn.disconnect()
+    return code to body
+  }
+
+  private fun requestFreeReadKey(): String? {
+    return runCatching {
+      val conn = (URL("https://nasheed.lomeyo.com/api/v1/keys").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 10000
+        readTimeout = 10000
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+      }
+      val payload = "{\"name\":\"AlMukhtar-Quran\",\"email\":\"almukhtar@users.noreply.github.com\"}"
+      conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+      val code = conn.responseCode
+      val body = if (code in 200..299) {
+        conn.inputStream.bufferedReader().use { it.readText() }
+      } else ""
+      conn.disconnect()
+      if (body.isBlank()) return null
+      val json = JSONObject(body)
+      sequenceOf("api_key", "key", "token")
+        .map { json.optString(it, "").trim() }
+        .firstOrNull { it.isNotEmpty() && it != "null" }
+    }.getOrNull()
   }
 
   private fun parseTracksResponse(raw: String): List<NasheedTrack> {
     val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return emptyList()
     val array: JSONArray = if (trimmed.startsWith("[")) {
       JSONArray(trimmed)
     } else {
