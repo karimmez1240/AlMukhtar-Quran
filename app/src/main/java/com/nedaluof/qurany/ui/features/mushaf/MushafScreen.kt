@@ -3,6 +3,8 @@ package com.nedaluof.qurany.ui.features.mushaf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +50,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nedaluof.qurany.ui.common.QuranySearchBar
+import com.nedaluof.qurany.ui.common.rememberIsTv
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val surahNamesAr = listOf(
   "الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس",
@@ -77,8 +93,25 @@ fun MushafScreen(
   val readerState by viewModel.readerState.collectAsStateWithLifecycle()
   val lastSuraId by viewModel.lastSuraId.collectAsStateWithLifecycle()
   var searchQuery by remember { mutableStateOf("") }
-  var fontSizeSp by remember { mutableFloatStateOf(22f) }
+  val isTv = rememberIsTv()
+  // الشاشة تُشاهد من بعيد على التلفاز: خط أكبر افتراضياً
+  var fontSizeSp by remember { mutableFloatStateOf(if (isTv) 30f else 22f) }
   var isRealMushafMode by remember { mutableStateOf(true) }
+  val readerScrollState = rememberScrollState()
+  val readerScope = rememberCoroutineScope()
+  val readerFocus = remember { FocusRequester() }
+  val scrollStepPx = with(LocalDensity.current) { 240.dp.toPx() }
+
+  // عند فتح سورة على التلفاز ضع التركيز على النص، وإلا ينتقل لأعلى الشاشة عند أول ضغطة
+  LaunchedEffect(readerState.suraId) {
+    runCatching { readerScrollState.scrollTo(0) }
+  }
+  LaunchedEffect(readerState.suraId, readerState.isLoading, readerState.errorMessage) {
+    if (isTv && readerState.suraId != null && !readerState.isLoading && readerState.errorMessage == null) {
+      delay(120L)
+      runCatching { readerFocus.requestFocus() }
+    }
+  }
 
   if (readerState.suraId != null) {
     BackHandler { viewModel.closeSura() }
@@ -165,11 +198,41 @@ fun MushafScreen(
             Column(
               modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(readerScrollState)
                 .padding(12.dp)
             ) {
               Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  // لا شيء قابل للتركيز داخل النص، فيجب أن نتولى التمرير بأزرار الأسهم/القناة يدوياً
+                  .onPreviewKeyEvent { ev ->
+                    if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (ev.key) {
+                      Key.DirectionDown, Key.PageDown, Key.ChannelDown -> {
+                        if (readerScrollState.value < readerScrollState.maxValue) {
+                          readerScope.launch {
+                            readerScrollState.animateScrollBy(
+                              if (ev.key == Key.DirectionDown) scrollStepPx else scrollStepPx * 3
+                            )
+                          }
+                          true
+                        } else false
+                      }
+                      Key.DirectionUp, Key.PageUp, Key.ChannelUp -> {
+                        if (readerScrollState.value > 0) {
+                          readerScope.launch {
+                            readerScrollState.animateScrollBy(
+                              if (ev.key == Key.DirectionUp) -scrollStepPx else -scrollStepPx * 3
+                            )
+                          }
+                          true
+                        } else false
+                      }
+                      else -> false
+                    }
+                  }
+                  .focusRequester(readerFocus)
+                  .focusable(),
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFBF5E6))
@@ -210,7 +273,14 @@ fun MushafScreen(
             ) {
               items(readerState.ayahs, key = { it.numberInSurah }) { ayah ->
                 Card(
-                  modifier = Modifier.fillMaxWidth(),
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                      if (ayah.numberInSurah == readerState.ayahs.firstOrNull()?.numberInSurah)
+                        Modifier.focusRequester(readerFocus) else Modifier
+                    )
+                    .tvFocusHighlight(RoundedCornerShape(14.dp))
+                    .focusable(),
                   shape = RoundedCornerShape(14.dp),
                   colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                   border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
@@ -268,15 +338,13 @@ fun MushafScreen(
       }
     }
 
-    OutlinedTextField(
-      value = searchQuery,
-      onValueChange = { searchQuery = it },
-      placeholder = { Text("ابحث عن سورة في المصحف...") },
-      singleLine = true,
-      shape = RoundedCornerShape(12.dp),
+    QuranySearchBar(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 12.dp, vertical = 4.dp)
+        .padding(horizontal = 12.dp, vertical = 4.dp),
+      searchQuery = searchQuery,
+      onTextChange = { searchQuery = it },
+      placeHolder = "ابحث عن سورة في المصحف..."
     )
 
     LazyColumn(

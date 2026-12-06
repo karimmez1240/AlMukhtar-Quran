@@ -28,7 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -258,7 +262,10 @@ private fun PrayerTimesView(settings: PrayerSettings) {
   ) {
     item {
       Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .tvFocusHighlight(RoundedCornerShape(16.dp))
+          .focusable(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
       ) {
@@ -289,7 +296,10 @@ private fun PrayerTimesView(settings: PrayerSettings) {
     items(rows) { (name, time) ->
       val isNext = name == times.nextPrayerName
       Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .tvFocusHighlight(RoundedCornerShape(14.dp))
+          .focusable(),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
           containerColor = if (isNext) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface
@@ -363,10 +373,12 @@ private fun QiblaCompassView(settings: PrayerSettings) {
     }
   }
 
+  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+  val compassSize = minOf(220.dp, maxHeight * 0.42f)
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .padding(24.dp),
+      .padding(horizontal = 24.dp, vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center
   ) {
@@ -382,7 +394,7 @@ private fun QiblaCompassView(settings: PrayerSettings) {
       fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.primary
     )
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
     val arrowRotation = if (hasSensor) (qiblaAngle - azimuth) else qiblaAngle
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -390,7 +402,7 @@ private fun QiblaCompassView(settings: PrayerSettings) {
 
     Box(
       modifier = Modifier
-        .size(220.dp)
+        .size(compassSize)
         .rotate(arrowRotation),
       contentAlignment = Alignment.Center
     ) {
@@ -407,7 +419,7 @@ private fun QiblaCompassView(settings: PrayerSettings) {
       }
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
+    Spacer(modifier = Modifier.height(12.dp))
     Text(
       text = if (hasSensor) {
         "وجّه الهاتف أفقياً وأدره حتى تشير الدائرة الذهبية للأعلى نحو القبلة"
@@ -418,6 +430,7 @@ private fun QiblaCompassView(settings: PrayerSettings) {
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+  }
   }
 }
 
@@ -632,12 +645,20 @@ private fun PrayerSettingsView(
     item {
       Spacer(modifier = Modifier.height(6.dp))
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .tvFocusHighlight(RoundedCornerShape(12.dp))
+          .toggleable(
+            value = settings.adhanNotificationsEnabled,
+            role = Role.Switch,
+            onValueChange = onToggleAdhan
+          )
+          .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
         Text("تفعيل تنبيهات الأذان", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Switch(checked = settings.adhanNotificationsEnabled, onCheckedChange = onToggleAdhan)
+        Switch(checked = settings.adhanNotificationsEnabled, onCheckedChange = null)
       }
     }
 

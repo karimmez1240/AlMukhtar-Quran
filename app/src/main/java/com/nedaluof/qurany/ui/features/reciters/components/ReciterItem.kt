@@ -106,7 +106,10 @@ fun ReciterItem(
         )
       }
 
-      IconButton(onClick = onAddToFavoriteClicked) {
+      IconButton(
+        onClick = onAddToFavoriteClicked,
+        modifier = Modifier.tvFocusHighlight(CircleShape)
+      ) {
         Icon(
           imageVector = if (reciter.isInMyFavorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
           contentDescription = "add to favorite",

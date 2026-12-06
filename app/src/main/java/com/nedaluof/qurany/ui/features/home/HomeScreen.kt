@@ -1,6 +1,9 @@
 package com.nedaluof.qurany.ui.features.home
 
 import android.app.LocaleManager
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
@@ -8,6 +11,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,10 +68,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +84,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -99,7 +116,9 @@ import com.nedaluof.qurany.BuildConfig
 import com.nedaluof.qurany.R
 import com.nedaluof.qurany.util.appVersionName
 import com.nedaluof.qurany.util.toast
+import com.nedaluof.qurany.ui.common.rememberIsTv
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
+import kotlinx.coroutines.delay
 import com.nedaluof.qurany.ui.features.more.MoreSection
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavHost
 import com.nedaluof.qurany.ui.navigation.HomeBottomNavScreens
@@ -133,6 +152,33 @@ fun HomeScreen(
   var aboutTapCount by remember { mutableIntStateOf(0) }
   var targetMoreSection by remember { mutableStateOf<MoreSection?>(null) }
   val homeContext = LocalContext.current
+  val config = LocalConfiguration.current
+  val isTvOrWide = remember(config.screenWidthDp) {
+    val uiMode = homeContext.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+    uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION || config.screenWidthDp >= 720
+  }
+
+  val isRealTv = rememberIsTv()
+  val railEntryFocus = remember { FocusRequester() }
+  val drawerEntryFocus = remember { FocusRequester() }
+
+  // التلفاز: ضع التركيز على الشريط الجانبي عند فتح التطبيق
+  LaunchedEffect(isRealTv) {
+    if (isRealTv) {
+      delay(500L)
+      runCatching { railEntryFocus.requestFocus() }
+    }
+  }
+  // عند فتح القائمة الجانبية انقل التركيز لأول عنصر فيها (وإلا يبقى خلف الستارة)
+  LaunchedEffect(drawerState.currentValue) {
+    if (drawerState.currentValue == DrawerValue.Open) {
+      delay(150L)
+      runCatching { drawerEntryFocus.requestFocus() }
+    }
+  }
+  BackHandler(enabled = drawerState.currentValue == DrawerValue.Open) {
+    drawerScope.launch { drawerState.close() }
+  }
 
   fun navigateToTab(route: String, moreSection: MoreSection? = null) {
     targetMoreSection = moreSection
@@ -145,6 +191,14 @@ fun HomeScreen(
   }
 
   ModalNavigationDrawer(
+    modifier = Modifier.onPreviewKeyEvent { ev ->
+      if (ev.type == KeyEventType.KeyDown && ev.key == Key.Menu) {
+        drawerScope.launch {
+          if (drawerState.isOpen) drawerState.close() else drawerState.open()
+        }
+        true
+      } else false
+    },
     drawerState = drawerState,
     drawerContent = {
       ModalDrawerSheet(
@@ -196,7 +250,7 @@ fun HomeScreen(
             Triple("التحميلات أوفلاين", Icons.Rounded.DownloadDone) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.DOWNLOADS) },
             Triple("الإعدادات المتقدمة", Icons.Rounded.Settings) { navigateToTab(HomeBottomNavScreens.More.route, MoreSection.SETTINGS) }
           )
-          drawerEntries.forEach { (label, icon, action) ->
+          drawerEntries.forEachIndexed { index, (label, icon, action) ->
             NavigationDrawerItem(
               label = { Text(text = label, fontWeight = FontWeight.SemiBold) },
               icon = { Icon(imageVector = icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary) },
@@ -204,6 +258,7 @@ fun HomeScreen(
               onClick = action,
               modifier = Modifier
                 .padding(vertical = 2.dp)
+                .then(if (index == 0) Modifier.focusRequester(drawerEntryFocus) else Modifier)
                 .tvFocusHighlight(RoundedCornerShape(12.dp))
             )
           }
@@ -238,31 +293,80 @@ fun HomeScreen(
       )
     },
     bottomBar = {
-      BottomNavigationBar(navController = navController)
+      // على التلفاز/الشاشات العريضة نستخدم شريطاً جانبياً: الوصول للشريط السفلي بالأسهم
+      // يتطلب المرور على كل عناصر القائمة الطويلة أولاً.
+      if (!isTvOrWide) BottomNavigationBar(navController = navController)
     }
   ) { paddingValues ->
-    Column(
+    Row(
       modifier = Modifier
         .padding(paddingValues)
         .fillMaxSize()
     ) {
-      HasanaatCounterCard(
-        totalLetters = totalLetters,
-        onCardClick = {
-          targetMoreSection = MoreSection.REWARDS
-          navController.navigate(HomeBottomNavScreens.More.route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-          }
-        },
-        onResetClick = { showResetHasanaatDialog = true }
+    if (isTvOrWide) {
+      HomeNavigationRail(
+        navController = navController,
+        entryFocusRequester = railEntryFocus
       )
-      lastPlaybackState?.let { state ->
-        ContinueListeningBanner(
-          state = state,
-          onClick = { onContinueListening(state.reciterId) }
+    }
+    Column(
+      modifier = Modifier
+        .weight(1f)
+        .fillMaxSize()
+    ) {
+      if (isTvOrWide) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Box(modifier = Modifier.weight(1f)) {
+            HasanaatCounterCard(
+              totalLetters = totalLetters,
+              compact = true,
+              onCardClick = {
+                targetMoreSection = MoreSection.REWARDS
+                navController.navigate(HomeBottomNavScreens.More.route) {
+                  popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                  launchSingleTop = true
+                  restoreState = false
+                }
+              },
+              onResetClick = { showResetHasanaatDialog = true }
+            )
+          }
+          lastPlaybackState?.let { state ->
+            Box(modifier = Modifier.weight(1f)) {
+              ContinueListeningBanner(
+                state = state,
+                compact = true,
+                onClick = { onContinueListening(state.reciterId) }
+              )
+            }
+          }
+        }
+      } else {
+        HasanaatCounterCard(
+          totalLetters = totalLetters,
+          compact = false,
+          onCardClick = {
+            targetMoreSection = MoreSection.REWARDS
+            navController.navigate(HomeBottomNavScreens.More.route) {
+              popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+              launchSingleTop = true
+              restoreState = false
+            }
+          },
+          onResetClick = { showResetHasanaatDialog = true }
         )
+        lastPlaybackState?.let { state ->
+          ContinueListeningBanner(
+            state = state,
+            compact = false,
+            onClick = { onContinueListening(state.reciterId) }
+          )
+        }
       }
       Box(modifier = Modifier.weight(1f)) {
         HomeBottomNavHost(
@@ -271,6 +375,7 @@ fun HomeScreen(
           openMoreSection = targetMoreSection
         )
       }
+    }
     }
 
     if (showDedicationDialog) {
@@ -441,7 +546,7 @@ fun HomeScreen(
                     homeContext.toast(R.string.dev_mode_unlocked_toast)
                   }
                 }
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
             )
           }
         },
@@ -533,6 +638,7 @@ fun HomeScreen(
 @Composable
 private fun HasanaatCounterCard(
   totalLetters: Long,
+  compact: Boolean = false,
   onCardClick: () -> Unit,
   onResetClick: () -> Unit
 ) {
@@ -547,7 +653,7 @@ private fun HasanaatCounterCard(
     onClick = onCardClick,
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = 12.dp, vertical = 6.dp)
+      .padding(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 2.dp else 4.dp)
       .tvFocusHighlight(RoundedCornerShape(16.dp)),
     shape = RoundedCornerShape(16.dp),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -558,11 +664,11 @@ private fun HasanaatCounterCard(
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
       ) {
         Box(
-          modifier = Modifier.size(76.dp),
+          modifier = Modifier.size(if (compact) 48.dp else 64.dp),
           contentAlignment = Alignment.Center
         ) {
           CircularProgressIndicator(
@@ -593,7 +699,7 @@ private fun HasanaatCounterCard(
         Column(modifier = Modifier.weight(1f)) {
           Text(
             text = numberFormat.format(totalHasanaat),
-            fontSize = 26.sp,
+            fontSize = if (compact) 18.sp else 24.sp,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.primary
           )
@@ -637,13 +743,14 @@ private fun HasanaatCounterCard(
 @Composable
 private fun ContinueListeningBanner(
   state: LastPlaybackState,
+  compact: Boolean = false,
   onClick: () -> Unit
 ) {
   Card(
     onClick = onClick,
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = 12.dp, vertical = 8.dp)
+      .padding(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 2.dp else 4.dp)
       .tvFocusHighlight(RoundedCornerShape(12.dp)),
     shape = RoundedCornerShape(12.dp),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
@@ -654,7 +761,7 @@ private fun ContinueListeningBanner(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 12.dp, vertical = 10.dp),
+        .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 10.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
       Icon(
@@ -795,6 +902,68 @@ fun QuranyTobBar(
 }
 
 @Composable
+private fun HomeNavigationRail(
+  navController: NavHostController,
+  entryFocusRequester: FocusRequester,
+  modifier: Modifier = Modifier
+) {
+  val navBackStackEntry by navController.currentBackStackEntryAsState()
+  val currentRoute = navBackStackEntry?.destination?.route
+  val items = listOf(
+    HomeBottomNavScreens.Reciters,
+    HomeBottomNavScreens.MyReciters,
+    HomeBottomNavScreens.Mushaf,
+    HomeBottomNavScreens.More
+  )
+  NavigationRail(
+    modifier = modifier
+      .border(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+      )
+      .focusGroup(),
+    containerColor = MaterialTheme.colorScheme.background
+  ) {
+    Spacer(modifier = Modifier.weight(1f))
+    items.forEachIndexed { index, item ->
+      NavigationRailItem(
+        modifier = Modifier
+          .padding(vertical = 4.dp)
+          .then(if (index == 0) Modifier.focusRequester(entryFocusRequester) else Modifier)
+          .tvFocusHighlight(RoundedCornerShape(12.dp)),
+        selected = currentRoute == item.route,
+        onClick = {
+          if (currentRoute != item.route) {
+            navController.navigate(item.route) {
+              popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+              launchSingleTop = true
+              restoreState = true
+            }
+          }
+        },
+        icon = {
+          Icon(
+            painterResource(id = item.icon),
+            contentDescription = stringResource(id = item.resourceId),
+            modifier = Modifier.size(26.dp)
+          )
+        },
+        label = { Text(stringResource(id = item.resourceId)) },
+        alwaysShowLabel = true,
+        colors = NavigationRailItemDefaults.colors(
+          selectedIconColor = MaterialTheme.colorScheme.primary,
+          selectedTextColor = MaterialTheme.colorScheme.primary,
+          indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+          unselectedIconColor = Color.Gray,
+          unselectedTextColor = Color.Gray
+        )
+      )
+    }
+    Spacer(modifier = Modifier.weight(1f))
+  }
+}
+
+@Composable
 private fun BottomNavigationBar(
   modifier: Modifier = Modifier,
   navController: NavHostController
@@ -819,6 +988,7 @@ private fun BottomNavigationBar(
       HomeBottomNavScreens.More
     ).forEach { navigationItem ->
       NavigationBarItem(
+        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(12.dp)),
         selected = currentDestination == navigationItem.route, label = {
           Text(stringResource(id = navigationItem.resourceId))
         },

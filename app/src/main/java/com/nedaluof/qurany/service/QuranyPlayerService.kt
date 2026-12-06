@@ -36,6 +36,9 @@ class QuranyPlayerService : MediaSessionService() {
 
       val player = ExoPlayer.Builder(this)
         .setAudioAttributes(audioAttributes, true)
+        // أيقونات الواجهة 10 ثوانٍ، بينما القيم الافتراضية 5 للخلف و15 للأمام
+        .setSeekBackIncrementMs(10_000L)
+        .setSeekForwardIncrementMs(10_000L)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()

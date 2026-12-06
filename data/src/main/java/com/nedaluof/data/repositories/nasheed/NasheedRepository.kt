@@ -3,8 +3,10 @@ package com.nedaluof.data.repositories.nasheed
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesManager
 import com.nedaluof.data.model.NasheedTrack
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -14,198 +16,146 @@ import javax.inject.Singleton
 
 @Singleton
 class NasheedRepository @Inject constructor(
-  private val preferencesManager: PreferencesManager
+  @Suppress("UNUSED_PARAMETER") private val preferencesManager: PreferencesManager
 ) {
-
-  private val cachedFreeKeyPref = "NASHEED_FREE_READ_KEY"
 
   suspend fun fetchTracks(
     query: String = "",
     language: String = "",
     tag: String = "",
-    apiKey: String = ""
+    @Suppress("UNUSED_PARAMETER") apiKey: String = ""
   ): Result<List<NasheedTrack>> = withContext(Dispatchers.IO) {
     runCatching {
-      val params = mutableListOf("limit=50")
-      if (query.isNotBlank()) params.add("q=${URLEncoder.encode(query.trim(), "UTF-8")}")
-      if (language.isNotBlank()) params.add("language=${URLEncoder.encode(language.trim(), "UTF-8")}")
-      if (tag.isNotBlank()) params.add("tags=${URLEncoder.encode(tag.trim(), "UTF-8")}")
-      val queryStr = params.joinToString("&")
+      val clauses = mutableListOf(
+        "mediatype:audio",
+        "format:(MP3)",
+        "-access-restricted-item:(true)"
+      )
 
-      var activeKey = apiKey.ifBlank {
-        preferencesManager.getFromPreferences(cachedFreeKeyPref, "") ?: ""
-      }
-
-      // 1) Try /api/v1/tracks first (with key if available)
-      var response = requestGet("https://nasheed.lomeyo.com/api/v1/tracks?$queryStr", activeKey)
-
-      // 2) If unauthorized (401/403) and we don't have a key yet, request a free read key via POST /api/v1/keys
-      if ((response.first == 401 || response.first == 403) && activeKey.isBlank()) {
-        val issuedKey = requestFreeReadKey()
-        if (!issuedKey.isNullOrBlank()) {
-          activeKey = issuedKey
-          preferencesManager.addToPreferences(cachedFreeKeyPref, issuedKey)
-          response = requestGet("https://nasheed.lomeyo.com/api/v1/tracks?$queryStr", activeKey)
+      when {
+        query.isNotBlank() -> {
+          val q = query.trim()
+          clauses.add("(title:($q) OR creator:($q) OR subject:($q))")
+        }
+        tag.isNotBlank() -> {
+          val t = tag.trim()
+          clauses.add("(title:($t) OR subject:($t))")
+        }
+        else -> {
+          clauses.add("(title:(أناشيد OR نشيد OR مديح OR ابتهالات OR nasheed) OR subject:(nasheed OR anasheed OR madih))")
         }
       }
 
-      // 3) Fallback to /api/public/tracks if v1 returned 404
-      if (response.first == 404) {
-        response = requestGet("https://nasheed.lomeyo.com/api/public/tracks?$queryStr", "")
+      if (language.isNotBlank()) {
+        val langQuery = when (language.lowercase()) {
+          "ar" -> "(language:(Arabic) OR language:(ar) OR language:(ara))"
+          "en" -> "(language:(English) OR language:(en) OR language:(eng))"
+          "ur" -> "(language:(Urdu) OR language:(ur) OR language:(urd))"
+          else -> "language:(${language.trim()})"
+        }
+        clauses.add(langQuery)
       }
 
-      if (response.first != HttpURLConnection.HTTP_OK) {
-        error("HTTP ${response.first}")
+      val fullQuery = URLEncoder.encode(clauses.joinToString(" AND "), "UTF-8")
+      val searchUrl = "https://archive.org/advancedsearch.php?q=$fullQuery" +
+        "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=language" +
+        "&sort[]=downloads+desc&rows=16&page=1&output=json"
+
+      val body = httpGet(searchUrl) ?: error("تعذر الاتصال بمكتبة الأناشيد")
+      val docs = JSONObject(body)
+        .optJSONObject("response")
+        ?.optJSONArray("docs") ?: return@runCatching emptyList()
+
+      val candidates = mutableListOf<JSONObject>()
+      for (i in 0 until docs.length()) {
+        docs.optJSONObject(i)?.let { candidates.add(it) }
       }
-      parseTracksResponse(response.second)
+
+      coroutineScope {
+        candidates.map { doc ->
+          async { resolveTrackFromArchiveItem(doc) }
+        }.awaitAll().filterNotNull()
+      }
     }
   }
 
-  private fun requestGet(urlStr: String, bearerKey: String): Pair<Int, String> {
-    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-      requestMethod = "GET"
-      connectTimeout = 10000
-      readTimeout = 10000
-      setRequestProperty("Accept", "application/json")
-      if (bearerKey.isNotBlank()) {
-        setRequestProperty("Authorization", "Bearer $bearerKey")
+  private fun resolveTrackFromArchiveItem(doc: JSONObject): NasheedTrack? {
+    val identifier = doc.optString("identifier", "").trim()
+    val itemTitle = doc.optString("title", "").trim()
+    if (identifier.isEmpty() || itemTitle.isEmpty()) return null
+
+    val creator = doc.optString("creator", "").trim()
+      .takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    val licenseUrl = doc.optString("licenseurl", "").trim()
+      .takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    val language = doc.optString("language", "").trim()
+      .takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+    val filesJson = httpGet("https://archive.org/metadata/$identifier/files") ?: return null
+    val filesArr = JSONObject(filesJson).optJSONArray("result") ?: return null
+
+    var mp3Name: String? = null
+    var mp3Title: String? = null
+    var durationSec = 0
+    for (i in 0 until filesArr.length()) {
+      val f = filesArr.optJSONObject(i) ?: continue
+      val name = f.optString("name", "")
+      if (name.endsWith(".mp3", ignoreCase = true)) {
+        mp3Name = name
+        mp3Title = f.optString("title", "").trim().takeIf { it.isNotEmpty() && it != "null" }
+        durationSec = f.optString("length", "0").toDoubleOrNull()?.toInt()?.coerceAtLeast(0) ?: 0
+        break
       }
     }
-    val code = conn.responseCode
-    val body = runCatching {
-      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-      stream?.bufferedReader()?.use { it.readText() } ?: ""
-    }.getOrDefault("")
-    conn.disconnect()
-    return code to body
+    val chosenFile = mp3Name ?: return null
+    val encodedFile = URLEncoder.encode(chosenFile, "UTF-8").replace("+", "%20")
+    val audioUrl = "https://archive.org/download/$identifier/$encodedFile"
+
+    val licenseLabel = when {
+      licenseUrl == null -> "Internet Archive"
+      licenseUrl.contains("publicdomain", ignoreCase = true) || licenseUrl.contains("zero", ignoreCase = true) -> "Public Domain / CC0"
+      licenseUrl.contains("by-sa", ignoreCase = true) -> "CC-BY-SA"
+      licenseUrl.contains("by-nc", ignoreCase = true) -> "CC-BY-NC"
+      licenseUrl.contains("by", ignoreCase = true) -> "CC-BY"
+      else -> "رخصة مفتوحة"
+    }
+    val allowDownload = licenseUrl != null && (
+      licenseUrl.contains("creativecommons.org/licenses/by", ignoreCase = true) ||
+        licenseUrl.contains("creativecommons.org/publicdomain", ignoreCase = true)
+      ) && !licenseUrl.contains("-nc", ignoreCase = true) && !licenseUrl.contains("-nd", ignoreCase = true)
+
+    return NasheedTrack(
+      id = identifier,
+      slug = identifier,
+      title = mp3Title ?: itemTitle,
+      artist = creator,
+      durationSeconds = durationSec,
+      audioUrl = audioUrl,
+      coverUrl = "https://archive.org/services/img/$identifier",
+      license = licenseLabel,
+      licenseUrl = licenseUrl,
+      sourceUrl = "https://archive.org/details/$identifier",
+      attributionText = creator?.let { "المنشد / المصدر: $it (Internet Archive)" },
+      language = language,
+      tags = emptyList(),
+      allowDownload = allowDownload
+    )
   }
 
-  private fun requestFreeReadKey(): String? {
+  private fun httpGet(urlStr: String): String? {
     return runCatching {
-      val conn = (URL("https://nasheed.lomeyo.com/api/v1/keys").openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        connectTimeout = 10000
-        readTimeout = 10000
-        doOutput = true
-        setRequestProperty("Content-Type", "application/json")
+      val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 9000
+        readTimeout = 9000
         setRequestProperty("Accept", "application/json")
       }
-      val payload = "{\"name\":\"AlMukhtar-Quran\",\"email\":\"almukhtar@users.noreply.github.com\"}"
-      conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
       val code = conn.responseCode
       val body = if (code in 200..299) {
         conn.inputStream.bufferedReader().use { it.readText() }
-      } else ""
+      } else null
       conn.disconnect()
-      if (body.isBlank()) return null
-      val json = JSONObject(body)
-      sequenceOf("api_key", "key", "token")
-        .map { json.optString(it, "").trim() }
-        .firstOrNull { it.isNotEmpty() && it != "null" }
+      body
     }.getOrNull()
-  }
-
-  private fun parseTracksResponse(raw: String): List<NasheedTrack> {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return emptyList()
-    val array: JSONArray = if (trimmed.startsWith("[")) {
-      JSONArray(trimmed)
-    } else {
-      val obj = JSONObject(trimmed)
-      obj.optJSONArray("tracks")
-        ?: obj.optJSONArray("data")
-        ?: obj.optJSONArray("items")
-        ?: obj.optJSONArray("results")
-        ?: JSONArray()
-    }
-
-    val list = ArrayList<NasheedTrack>(array.length())
-    for (i in 0 until array.length()) {
-      val item = array.optJSONObject(i) ?: continue
-      val slug = item.optString("slug", "").trim()
-      val id = item.optString("id", slug.ifEmpty { "track_$i" }).trim()
-      val title = item.optString("title", "").trim()
-      if (title.isEmpty()) continue
-
-      val artist = sequenceOf("artist", "artist_name", "munshid", "author", "creator")
-        .map { item.optString(it, "").trim() }
-        .firstOrNull { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-
-      val durationSec = item.optInt(
-        "duration_seconds",
-        item.optInt("duration", item.optInt("durationSec", 0))
-      ).coerceAtLeast(0)
-
-      val rawAudio = sequenceOf("audio_url", "stream_url", "mp3_url", "file_url", "url")
-        .map { item.optString(it, "").trim() }
-        .firstOrNull { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-      val audioUrl = when {
-        rawAudio != null && rawAudio.startsWith("http") -> rawAudio
-        rawAudio != null && rawAudio.startsWith("/") -> "https://nasheed.lomeyo.com$rawAudio"
-        slug.isNotEmpty() -> "https://nasheed.lomeyo.com/audio/$slug.mp3"
-        else -> ""
-      }
-      if (audioUrl.isEmpty()) continue
-
-      val rawCover = sequenceOf("cover_url", "artwork_url", "image_url", "thumbnail_url", "cover")
-        .map { item.optString(it, "").trim() }
-        .firstOrNull { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-      val coverUrl = when {
-        rawCover == null -> null
-        rawCover.startsWith("http") -> rawCover
-        rawCover.startsWith("/") -> "https://nasheed.lomeyo.com$rawCover"
-        else -> null
-      }
-
-      val license = item.optString("license", item.optString("license_name", "غير محدد")).trim()
-      val licenseUrl = item.optString("license_url", "").trim().takeIf { it.isNotEmpty() && it != "null" }
-      val sourceUrl = item.optString("source_url", "").trim().takeIf { it.isNotEmpty() && it != "null" }
-      val attributionText = item.optString("attribution_text", "").trim().takeIf { it.isNotEmpty() && it != "null" }
-      val language = item.optString("language", "").trim().takeIf { it.isNotEmpty() && it != "null" }
-
-      val tagsList = mutableListOf<String>()
-      val tagsJson = item.optJSONArray("tags")
-      if (tagsJson != null) {
-        for (t in 0 until tagsJson.length()) {
-          val tagStr = tagsJson.optString(t, "").trim()
-          if (tagStr.isNotEmpty()) tagsList.add(tagStr)
-        }
-      } else {
-        val tagsStr = item.optString("tags", "")
-        if (tagsStr.isNotBlank() && tagsStr != "null") {
-          tagsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tagsList.add(it) }
-        }
-      }
-
-      val explicitDownload = item.has("allow_download") && item.optBoolean("allow_download", false) ||
-        item.has("downloadable") && item.optBoolean("downloadable", false)
-      val licUpper = license.uppercase()
-      val licensePermitsDownload = (
-        licUpper.contains("CC0") ||
-          licUpper.contains("PUBLIC DOMAIN") ||
-          licUpper.contains("CC-BY") ||
-          licUpper.contains("CC BY")
-        ) && !licUpper.contains("NC") && !licUpper.contains("ND")
-
-      list.add(
-        NasheedTrack(
-          id = id,
-          slug = slug,
-          title = title,
-          artist = artist,
-          durationSeconds = durationSec,
-          audioUrl = audioUrl,
-          coverUrl = coverUrl,
-          license = license,
-          licenseUrl = licenseUrl,
-          sourceUrl = sourceUrl,
-          attributionText = attributionText,
-          language = language,
-          tags = tagsList,
-          allowDownload = explicitDownload || licensePermitsDownload
-        )
-      )
-    }
-    return list
   }
 }

@@ -20,7 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -122,15 +127,23 @@ fun RecitersScreenContent(
   onAddToFavoriteClicked: (ReciterModel) -> Unit = {}
 ) {
   val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+  val context = LocalContext.current
+  val config = LocalConfiguration.current
+  val isTvOrWide = remember(config.screenWidthDp) {
+    val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+    uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION || config.screenWidthDp >= 720
+  }
   Scaffold(
     modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
     topBar = {
-      RecitersTopBar(
-        isSearching = isSearching,
-        onSearchClickedClick = onToggleSearchingBarRequested,
-        scrollBehavior = scrollBehavior
-      )
+      if (!isTvOrWide) {
+        RecitersTopBar(
+          isSearching = isSearching,
+          onSearchClickedClick = onToggleSearchingBarRequested,
+          scrollBehavior = scrollBehavior
+        )
+      }
     }) { paddingValues ->
     Column(Modifier.padding(paddingValues)) {
       if (!isForFavorites || isSearching) {

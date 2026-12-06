@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -275,8 +276,6 @@ fun SurasScreen(
 
     viewModel.loadSyncedVerses(sura)
     viewModel.savePlaybackProgress(sura, startPosition)
-    delay(150L)
-    runCatching { playPauseFocusRequester.requestFocus() }
     context.toast(
       if (isLocal) R.string.alert_sura_playing_locally_message else R.string.alert_sura_playing_online_message
     )
@@ -285,53 +284,7 @@ fun SurasScreen(
   val lazyListState = rememberLazyListState()
   val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-  Scaffold(
-    modifier = modifier
-      .nestedScroll(scrollBehavior.nestedScrollConnection)
-      .onPreviewKeyEvent { keyEvent ->
-        if (keyEvent.type == KeyEventType.KeyDown && mediaController != null) {
-          when (keyEvent.key) {
-            Key.MediaPlayPause -> {
-              mediaController?.let { if (it.isPlaying) it.pause() else it.play() }
-              true
-            }
-            Key.MediaPlay -> {
-              mediaController?.play()
-              true
-            }
-            Key.MediaPause -> {
-              mediaController?.pause()
-              true
-            }
-            Key.MediaStop -> {
-              mediaController?.stop()
-              viewModel.currentPlayingSura.value = null
-              true
-            }
-            Key.MediaNext -> {
-              if (mediaController?.hasNextMediaItem() == true) mediaController?.seekToNextMediaItem()
-              true
-            }
-            Key.MediaPrevious -> {
-              if (mediaController?.hasPreviousMediaItem() == true) mediaController?.seekToPreviousMediaItem()
-              true
-            }
-            else -> false
-          }
-        } else false
-      },
-    topBar = {
-      SurasTopBar(
-        reciterName = uiState.reciterName,
-        isInFavorites = uiState.isReciterInFavorites,
-        isSearching = uiState.isSearching,
-        scrollBehavior = scrollBehavior,
-        onCloseClicked = onBackPressed,
-        onFavoriteClicked = viewModel::addOrDeleteFromFavorites,
-        onSearchClickedClick = viewModel::toggleSearching
-      )
-    },
-    bottomBar = {
+  val playerSheet: @Composable () -> Unit = {
       AnimatedVisibility(
         visible = suraToPlay != null,
         enter = slideInVertically(initialOffsetY = { it }),
@@ -376,6 +329,65 @@ fun SurasScreen(
           )
         }
       }
+  }
+
+  Scaffold(
+    modifier = modifier
+      .nestedScroll(scrollBehavior.nestedScrollConnection)
+      .onPreviewKeyEvent { keyEvent ->
+        if (keyEvent.type == KeyEventType.KeyDown && mediaController != null) {
+          when (keyEvent.key) {
+            Key.MediaPlayPause -> {
+              mediaController?.let { if (it.isPlaying) it.pause() else it.play() }
+              true
+            }
+            Key.MediaPlay -> {
+              mediaController?.play()
+              true
+            }
+            Key.MediaPause -> {
+              mediaController?.pause()
+              true
+            }
+            Key.MediaStop -> {
+              mediaController?.stop()
+              viewModel.currentPlayingSura.value = null
+              true
+            }
+            Key.MediaNext, Key.ChannelUp -> {
+              if (mediaController?.hasNextMediaItem() == true) mediaController?.seekToNextMediaItem()
+              true
+            }
+            Key.MediaPrevious, Key.ChannelDown -> {
+              if (mediaController?.hasPreviousMediaItem() == true) mediaController?.seekToPreviousMediaItem()
+              true
+            }
+            Key.MediaFastForward, Key.MediaStepForward, Key.MediaSkipForward -> {
+              mediaController?.seekForward()
+              true
+            }
+            Key.MediaRewind, Key.MediaStepBackward, Key.MediaSkipBackward -> {
+              mediaController?.seekBack()
+              true
+            }
+            else -> false
+          }
+        } else false
+      },
+    topBar = {
+      SurasTopBar(
+        reciterName = uiState.reciterName,
+        isInFavorites = uiState.isReciterInFavorites,
+        isSearching = uiState.isSearching,
+        scrollBehavior = scrollBehavior,
+        onCloseClicked = onBackPressed,
+        onFavoriteClicked = viewModel::addOrDeleteFromFavorites,
+        onSearchClickedClick = viewModel::toggleSearching
+      )
+    },
+    bottomBar = {
+      // على التلفاز يوضع المشغّل داخل اللوحة اليمنى ليمكن الوصول إليه بالأسهم
+      if (!isTvOrWide) playerSheet()
     }
   ) { paddingValues ->
     if (isTvOrWide) {
@@ -397,6 +409,15 @@ fun SurasScreen(
               searchQuery = uiState.searchQuery,
               onTextChange = viewModel::onSearchTextChange,
               placeHolder = stringResource(id = R.string.reciter_suras_search_hint_label)
+            )
+          }
+          if (uiState.suras.isEmpty() && uiState.isSearching) {
+            Text(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+              text = stringResource(id = R.string.no_suras_match_search_query_message),
+              textAlign = TextAlign.Center
             )
           }
           LazyColumn(
@@ -421,16 +442,23 @@ fun SurasScreen(
             }
           }
         }
-        TvSyncedVersesPane(
+        Column(
           modifier = Modifier
             .weight(0.60f)
-            .fillMaxSize(),
-          suraName = suraToPlay?.name,
-          reciterName = suraToPlay?.reciterName ?: uiState.reciterName,
-          ayahs = syncedAyahs,
-          currentPositionMs = currentPositionMs,
-          totalDurationMs = totalDurationMs
-        )
+            .fillMaxSize()
+        ) {
+          TvSyncedVersesPane(
+            modifier = Modifier
+              .weight(1f)
+              .fillMaxWidth(),
+            suraName = suraToPlay?.name,
+            reciterName = suraToPlay?.reciterName ?: uiState.reciterName,
+            ayahs = syncedAyahs,
+            currentPositionMs = currentPositionMs,
+            totalDurationMs = totalDurationMs
+          )
+          playerSheet()
+        }
       }
     } else {
       Column(
@@ -652,9 +680,11 @@ private fun ComposePlayerSheet(
           Box(
             modifier = Modifier
               .size(50.dp)
+              .tvFocusHighlight(CircleShape)
               .clip(CircleShape)
               .background(MaterialTheme.colorScheme.primary)
-              .clickable(onClick = onPlayPause),
+              .focusRequester(playPauseFocusRequester)
+              .clickable(role = Role.Button, onClick = onPlayPause),
             contentAlignment = Alignment.Center
           ) {
             Icon(
@@ -706,6 +736,7 @@ private fun SleepTimerDialog(
           Row(
             modifier = Modifier
               .fillMaxWidth()
+              .tvFocusHighlight(RoundedCornerShape(8.dp))
               .clip(RoundedCornerShape(8.dp))
               .clickable { onSelectMinutes(mins) }
               .padding(vertical = 12.dp, horizontal = 8.dp),

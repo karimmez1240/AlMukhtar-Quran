@@ -86,6 +86,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import com.nedaluof.data.model.NasheedTrack
+import com.nedaluof.qurany.ui.common.QuranySearchBar
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
 import com.nedaluof.qurany.ui.features.suras.components.rememberManagedMediaController
 import kotlinx.coroutines.Dispatchers
@@ -221,13 +222,12 @@ fun AnasheedScreen(
         .padding(horizontal = 12.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
-      OutlinedTextField(
-        value = uiState.searchQuery,
-        onValueChange = viewModel::onSearchQueryChange,
-        placeholder = { Text("ابحث بالعنوان أو المنشد...") },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.weight(1f)
+      QuranySearchBar(
+        modifier = Modifier.weight(1f),
+        searchQuery = uiState.searchQuery,
+        onTextChange = viewModel::onSearchQueryChange,
+        placeHolder = "ابحث بالعنوان أو المنشد...",
+        onSearch = { viewModel.loadTracks() }
       )
       Spacer(modifier = Modifier.width(6.dp))
       IconButton(
@@ -252,15 +252,14 @@ fun AnasheedScreen(
       }
     }
 
-    OutlinedTextField(
-      value = uiState.tagQuery,
-      onValueChange = viewModel::onTagQueryChange,
-      placeholder = { Text("وسوم (مثل: calm, ramadan, dua)...") },
-      singleLine = true,
-      shape = RoundedCornerShape(12.dp),
+    QuranySearchBar(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 12.dp, vertical = 2.dp)
+        .padding(horizontal = 12.dp, vertical = 2.dp),
+      searchQuery = uiState.tagQuery,
+      onTextChange = viewModel::onTagQueryChange,
+      placeHolder = "وسوم (مثل: calm, ramadan, dua)...",
+      onSearch = { viewModel.loadTracks() }
     )
 
     Row(
@@ -270,15 +269,29 @@ fun AnasheedScreen(
         .padding(horizontal = 12.dp, vertical = 4.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+      val quickTags = listOf("أناشيد أطفال", "مديح نبوي", "ابتهالات")
+      quickTags.forEach { quickTag ->
+        FilterChip(
+          modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp)),
+          selected = uiState.tagQuery == quickTag,
+          onClick = {
+            viewModel.onTagQueryChange(if (uiState.tagQuery == quickTag) "" else quickTag)
+            viewModel.loadTracks()
+          },
+          label = { Text(quickTag) }
+        )
+      }
       val langs = listOf("" to "الكل", "ar" to "العربية", "en" to "English", "ur" to "أردو")
       langs.forEach { (code, label) ->
         FilterChip(
+          modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp)),
           selected = uiState.selectedLanguage == code,
           onClick = { viewModel.onLanguageSelected(code) },
           label = { Text(label) }
         )
       }
       FilterChip(
+        modifier = Modifier.tvFocusHighlight(RoundedCornerShape(8.dp)),
         selected = uiState.showFavoritesOnly,
         onClick = viewModel::toggleFavoritesFilter,
         label = { Text("المفضلة") }
