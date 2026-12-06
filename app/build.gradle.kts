@@ -60,6 +60,8 @@ android {
     targetSdk = Integer.valueOf(libs.versions.compile.sdk.get())
     versionCode = Integer.valueOf(libs.versions.version.code.get())
     versionName = libs.versions.version.name.get()
+    val nasheedApiKey = System.getenv("NASHEED_API_KEY") ?: ""
+    buildConfigField("String", "NASHEED_API_KEY", "\"$nasheedApiKey\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

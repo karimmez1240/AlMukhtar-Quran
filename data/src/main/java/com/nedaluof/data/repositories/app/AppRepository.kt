@@ -23,4 +23,6 @@ interface AppRepository {
   fun updatePrayerSettings(settings: PrayerSettings)
   fun getLastMushafSuraId(): Int
   fun saveLastMushafSuraId(suraId: Int)
+  val favoriteNasheedIdsFlow: Flow<Set<String>>
+  fun toggleFavoriteNasheed(id: String)
 }

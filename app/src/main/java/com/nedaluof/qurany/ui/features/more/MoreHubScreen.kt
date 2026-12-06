@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -85,6 +86,7 @@ import com.nedaluof.data.model.DefaultCities
 import com.nedaluof.data.model.PrayerSettings
 import com.nedaluof.data.util.PrayerTimesCalculator
 import com.nedaluof.qurany.ui.common.tvFocusHighlight
+import com.nedaluof.qurany.ui.features.anasheed.AnasheedScreen
 import com.nedaluof.qurany.ui.features.rewards.RewardsScreen
 import com.nedaluof.qurany.ui.features.suras.components.rememberManagedMediaController
 import com.nedaluof.qurany.util.toast
@@ -96,6 +98,7 @@ enum class MoreSection(val titleAr: String, val subtitleAr: String, val icon: Im
   QIBLA("بوصلة القبلة", "تحديد اتجاه القبلة بدقة", Icons.Rounded.Explore),
   DOWNLOADS("التحميلات أوفلاين", "إدارة وتشغيل السور المحمّلة", Icons.Rounded.DownloadDone),
   MOSQUES("مواقع المساجد", "البحث عن أقرب المساجد على الخريطة", Icons.Rounded.Place),
+  ANASHEED("أناشيد إسلامية", "استكشاف وتشغيل الأناشيد المرخّصة عبر البث المباشر", Icons.Rounded.MusicNote),
   REWARDS("المكافآت الإيمانية", "الأذكار والأدعية والسبحة والختمة", Icons.Rounded.AutoAwesome),
   SETTINGS("الإعدادات المتقدمة", "المنطقة والموقع وصوت ومصدر الأذان", Icons.Rounded.Settings)
 }
@@ -149,6 +152,7 @@ fun MoreHubScreen(
             onDelete = { viewModel.deleteDownloadedFile(it) }
           )
         }
+        MoreSection.ANASHEED -> AnasheedScreen(modifier = Modifier.fillMaxSize())
         MoreSection.REWARDS -> RewardsScreen(modifier = Modifier.fillMaxSize())
         MoreSection.SETTINGS -> PrayerSettingsView(
           settings = settings,

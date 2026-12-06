@@ -11,6 +11,7 @@ import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.TASB
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.TOTAL_LETTERS_LISTENED_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesManager
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.ADHAN_ENABLED_KEY
+import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.FAVORITE_NASHEED_IDS_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.ADHAN_VOICE_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.MUSHAF_LAST_SURA_KEY
 import com.nedaluof.data.datasource.localsource.preferences.PreferencesKeys.PRAYER_CITY_KEY
@@ -49,6 +50,9 @@ class AppRepositoryImpl @Inject constructor(
 
   private val _prayerSettingsFlow = MutableStateFlow(loadPrayerSettings())
   override val prayerSettingsFlow: Flow<PrayerSettings> = _prayerSettingsFlow.asStateFlow()
+
+  private val _favoriteNasheedIdsFlow = MutableStateFlow(loadFavoriteNasheedIds())
+  override val favoriteNasheedIdsFlow: Flow<Set<String>> = _favoriteNasheedIdsFlow.asStateFlow()
 
   override fun isNightModeEnabled(): Flow<Boolean> {
     isNightModeEnabledFlow.value =
@@ -121,6 +125,18 @@ class AppRepositoryImpl @Inject constructor(
 
   override fun getLastMushafSuraId(): Int {
     return preferencesManager.getFromPreferences(MUSHAF_LAST_SURA_KEY, 1) ?: 1
+  }
+
+  override fun toggleFavoriteNasheed(id: String) {
+    val updated = _favoriteNasheedIdsFlow.value.toMutableSet()
+    if (!updated.add(id)) updated.remove(id)
+    preferencesManager.addToPreferences(FAVORITE_NASHEED_IDS_KEY, updated.joinToString(","))
+    _favoriteNasheedIdsFlow.value = updated
+  }
+
+  private fun loadFavoriteNasheedIds(): Set<String> {
+    val raw = preferencesManager.getFromPreferences(FAVORITE_NASHEED_IDS_KEY, "") ?: ""
+    return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
   }
 
   override fun saveLastMushafSuraId(suraId: Int) {
